@@ -2127,6 +2127,47 @@
     header nav.tabs button { padding: .65rem .85rem; font-size: .9rem; }
     header .site-search { position: static; flex-shrink: 0; margin-left: auto; }
   }
+
+.cn-chip{display:inline-flex;align-items:center;gap:6px;padding:2px 9px;border-radius:999px;background:var(--purple);color:#fff;font-size:var(--fs-70);font-weight:800;letter-spacing:var(--ls-label);text-transform:uppercase;white-space:nowrap}
+.cn-dim{color:var(--text-dim)}
+/* A banner */
+.cn-bar{border:1px solid color-mix(in srgb,var(--purple) 55%,transparent);background:linear-gradient(90deg,color-mix(in srgb,var(--purple) 22%,var(--panel)),var(--panel) 70%);border-radius:var(--r-lg);margin:0 0 var(--sp-15);padding:10px 12px 10px 14px}
+.cn-bar-row{display:flex;align-items:center;gap:12px}
+.cn-bar-txt{flex:1;min-width:0;font-size:var(--fs-95);line-height:1.45}
+.cn-bar-txt b{color:var(--text)}
+.cn-bar .calc-btn{white-space:nowrap}
+.cn-x{background:transparent;border:0;color:var(--text-dim);font-size:22px;line-height:1;cursor:pointer;padding:4px 6px;border-radius:var(--r-md)}
+.cn-x:hover{color:var(--text);background:var(--wh-2)}
+.cn-more[hidden]{display:none}
+.cn-more{margin:10px 0 2px;padding-top:10px;border-top:1px solid color-mix(in srgb,var(--purple) 35%,transparent);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.cn-more div{background:var(--panel-2);border:1px solid var(--line);border-radius:var(--r-md);padding:8px 10px;font-size:var(--fs-88);line-height:1.45}
+.cn-more strong{display:block;font-size:var(--fs-70);letter-spacing:var(--ls-label);text-transform:uppercase;color:var(--purple);margin-bottom:3px}
+@media (max-width:640px){.cn-bar-row{flex-wrap:wrap}.cn-bar-row .cn-chip{order:0}.cn-bar-txt{flex-basis:100%;order:2}.cn-x{margin-left:auto;order:1}.cn-bar-row .calc-btn{order:3}.cn-more{grid-template-columns:1fr}}
+/* B pop-up */
+.cn-back{position:fixed;inset:0;z-index:9999;background:rgba(5,5,7,.72);backdrop-filter:blur(3px);display:grid;place-items:center;padding:16px}
+.cn-modal{position:relative;width:min(520px,100%);max-height:calc(100vh - 32px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--purple);border-radius:var(--r-lg);padding:22px 22px 18px;box-shadow:0 30px 80px -20px rgba(0,0,0,.8)}
+.cn-modal h2{margin:10px 0 6px;font-size:1.45rem;line-height:1.2}
+.cn-modal p{margin:0 0 12px;color:var(--text-dim);line-height:1.5}
+.cn-modal .cn-x{position:absolute;top:10px;right:10px}
+.cn-ex{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;align-items:center;gap:10px;background:var(--panel-2);border:1px solid var(--line);border-radius:var(--r-md);padding:12px;margin:4px 0 12px;text-align:center}
+.cn-ex .n{font-size:1.5rem;font-weight:800;line-height:1.1}
+.cn-ex .l{font-size:var(--fs-70);letter-spacing:var(--ls-label);text-transform:uppercase;color:var(--text-dim);margin-top:3px}
+.cn-ex .ar{color:var(--purple);font-size:1.4rem;font-weight:800}
+.cn-ex .gold{color:var(--gold)}
+.cn-list{margin:0 0 14px;padding:0;list-style:none;display:grid;gap:6px}
+.cn-list li{padding-left:18px;position:relative;font-size:var(--fs-95);line-height:1.45}
+.cn-list li:before{content:"";position:absolute;left:3px;top:.55em;width:7px;height:7px;border-radius:50%;background:var(--purple)}
+.cn-actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.cn-actions .primary{background:var(--purple);border-color:var(--purple);color:#fff}
+.cn-foot{font-size:var(--fs-80);color:var(--text-dim);margin:0 0 12px}
+/* C inline */
+.cn-note{display:flex;gap:12px;align-items:flex-start;background:color-mix(in srgb,var(--purple) 10%,var(--panel));border:1px solid color-mix(in srgb,var(--purple) 45%,transparent);border-left:4px solid var(--purple);border-radius:var(--r-md);padding:12px 14px;margin:0 0 var(--sp-15)}
+.cn-note-body{min-width:0;line-height:1.5;font-size:var(--fs-95)}
+.cn-note-body b{color:var(--text)}
+.cn-note-body .cn-dim{display:block;font-size:var(--fs-80);margin-top:4px}
+@media (max-width:640px){.cn-note{flex-direction:column;gap:6px}}
+.cn-tag{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;font-size:var(--fs-70);font-weight:700;background:color-mix(in srgb,var(--purple) 22%,transparent);color:#cdb6ff;border:1px solid color-mix(in srgb,var(--purple) 50%,transparent);vertical-align:1px;text-transform:none;letter-spacing:0}
+
 </style>
 <style id="acc-sup-css">
 #accessories .acc-intro{display:flex;flex-direction:column;gap:var(--sp-8);margin:0 0 var(--sp-15)}
@@ -2553,6 +2594,18 @@
 </header>
 
 <main id="main" tabindex="-1">
+  <div class="cn-bar" id="cn-bar" role="region" aria-label="Upcoming change">
+    <div class="cn-bar-row">
+      <span class="cn-chip">Coming soon</span>
+      <div class="cn-bar-txt"><b>Crit Rate above 100% is no longer wasted.</b> With the December patch, Crit Rate still caps at 100%, and everything above it becomes <b>Multi-Crit Rate</b>. It works just like normal crit, but a Multi-Crit hits harder.</div>
+      <button type="button" class="calc-btn" aria-expanded="true" aria-controls="cn-more">What changes</button>
+    </div>
+    <div class="cn-more" id="cn-more">
+      <div><strong>Example</strong>120% Crit Rate = 100% Crit Rate + 20% Multi-Crit Rate. With 250% Crit Damage, a normal crit hits for 250% and a Multi-Crit hits for 400%.</div>
+      <div><strong>Blunt Thorn</strong>Does not work with the Blunt Thorn node. Blunt Thorn still caps crit at 80%, but its Evolution Damage cap is removed.</div>
+    </div>
+  </div>
+
 
   <!-- ================= HOME ================= -->
   <section class="page active" id="home" role="tabpanel" aria-labelledby="tab-home">
@@ -6422,6 +6475,13 @@ let fitW=-1; const fitRO = window.ResizeObserver ? new ResizeObserver(()=>{ cons
 if(fitRO) fitRO.observe(document.getElementById('rows')); else addEventListener('resize',fitCells);
 fitCells();
 
+})();
+</script>
+<script>
+(function(){
+  var bar=document.getElementById('cn-bar'); if(!bar) return;
+  var btn=bar.querySelector('[aria-controls="cn-more"]'), more=document.getElementById('cn-more');
+  btn.addEventListener('click',function(){ var open=btn.getAttribute('aria-expanded')==='true'; btn.setAttribute('aria-expanded',String(!open)); more.hidden=open; });
 })();
 </script>
 </body>
