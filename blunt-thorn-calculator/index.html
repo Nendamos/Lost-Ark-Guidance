@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Lost Ark Blunt Thorn Calculator · Paragon</title>
+<meta name="color-scheme" content="dark">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="canonical" href="https://loapowerguide.com/blunt-thorn-calculator/">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://loapowerguide.com/"},{"@type":"ListItem","position":2,"name":"BT Calculator","item":"https://loapowerguide.com/blunt-thorn-calculator/"}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Lost Ark Blunt Thorn Calculator","url":"https://loapowerguide.com/blunt-thorn-calculator/","description":"Enter your crit rate to see how much Evolution Damage Blunt Thorn gives you, and how much crit you still need to max it.","applicationCategory":"GameApplication","operatingSystem":"Any","isAccessibleForFree":true,"isPartOf":{"@type":"WebSite","name":"Paragon","url":"https://loapowerguide.com/"}}</script>
+<meta name="description" content="Enter your crit rate to see how much Evolution Damage Blunt Thorn gives you, and how much crit you still need to max it.">
+<meta name="theme-color" content="#0d0d0e">
+
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://loapowerguide.com/blunt-thorn-calculator/">
+<meta property="og:title" content="Lost Ark Blunt Thorn Calculator · Paragon">
+<meta property="og:description" content="Enter your crit rate to see how much Evolution Damage Blunt Thorn gives you, and how much crit you still need to max it.">
+<meta property="og:image" content="https://loapowerguide.com/og-image.png?v=2">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Lost Ark Blunt Thorn Calculator · Paragon">
+<meta name="twitter:description" content="Enter your crit rate to see how much Evolution Damage Blunt Thorn gives you, and how much crit you still need to max it.">
+<meta name="twitter:image" content="https://loapowerguide.com/og-image.png?v=2">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<style>@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }</style>
+<link rel="preload" href="/assets/inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/site.css?v=78fb4738">
+<script type="speculationrules">{"prefetch":[{"where":{"href_matches":"/*"},"eagerness":"moderate"}]}</script>
+</head>
+<body data-page="bluntthorn" data-label="BT Calculator">
+<a class="skip-link" href="#main" id="skip-link">Skip to content</a>
+
+<header>
+  <a class="brand" href="/"><svg class="h1-emblem" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><g transform="translate(0 -3.0)"><defs><mask id="emblem-cut"><rect y="-10" width="64" height="84" fill="#fff"/><path d="M12 37 L32 18 L52 37" fill="none" stroke="#000" stroke-width="4"/><path d="M12 48 L32 29 L52 48" fill="none" stroke="#000" stroke-width="4"/></mask></defs><g mask="url(#emblem-cut)"><polygon points="32.0,9.0 18.0,23.0 32.0,30.0" fill="#ffe2a8"/><polygon points="32.0,9.0 46.0,23.0 32.0,30.0" fill="#f6bd6a"/><polygon points="18.0,23.0 32.0,30.0 32.0,52.0 18.0,45.0" fill="#eb983a"/><polygon points="46.0,23.0 32.0,30.0 32.0,52.0 46.0,45.0" fill="#b85e22"/><polygon points="18.0,45.0 32.0,52.0 32.0,61.0" fill="#e8823a"/><polygon points="46.0,45.0 32.0,52.0 32.0,61.0" fill="#9e4c18"/></g></g></svg> <span class="brand-text"><span class="brand-name">Paragon</span><span class="brand-tag">Lost Ark Power Guide</span></span></a>
+  <nav class="tabs" aria-label="Guide sections">
+    <a href="/" id="tab-home" data-target="home">Home</a>
+    <a href="/auction-calculator/" id="tab-ssb" data-target="auction" class="active" aria-current="page">Calculators</a>
+    <a href="/accessories/" id="tab-accessories" data-target="accessories">Accessories</a>
+    <a href="/ark-grid/" id="tab-arkgrid" data-target="arkgrid">Ark Grid</a>
+    <a href="/bracelets/" id="tab-bracelets" data-target="bracelets">Bracelets</a>
+    <a href="/positional-attack/" id="tab-positional" data-target="positional">Combat</a>
+    <a href="/paradise/" id="tab-paradise" data-target="paradise">Paradise</a>
+    <a href="/synergy/" id="tab-synergy" data-target="synergy">Synergy</a>
+    <a href="/resources/" id="tab-resources" data-target="resources">Resources</a>
+  </nav>
+
+  <div class="site-search">
+    <button type="button" id="search-toggle" class="search-toggle" aria-label="Search the guide">
+      <svg viewBox="0 0 24 24" width="19" height="19" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2"/><path d="M21 21L16.65 16.65" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    </button>
+    <div class="search-panel" id="search-panel">
+      <input type="text" id="search-input" class="search-input" aria-label="Search the guide" placeholder="Search classes, stats, items…" autocomplete="off">
+      <div class="search-results" id="search-results"></div>
+    </div>
+  </div>
+</header>
+
+<main id="main" tabindex="-1">
+
+  <section class="page active" id="bluntthorn">
+    <div class="group-nav" role="group" aria-label="Calculators">
+      <a href="/auction-calculator/" data-goto="auction">Auction Calculator</a>
+      <a href="/ssb-calculator/" data-goto="ssb">SSB Calculator</a>
+      <a href="/blunt-thorn-calculator/" data-goto="bluntthorn" aria-current="page">BT Calculator</a>
+      <a href="/honing-calculator/" data-goto="honing">Honing Calculator</a>
+    </div>
+    <h1 class="section-title">Blunt Thorn Calculator</h1>
+    <p class="section-sub">Enter your crit rate to see how much Evolution Damage Blunt Thorn gives you, and how much crit you still need to max it. Crit rate is capped at 80%, and crit above that cap is converted into Evolution Damage.</p>
+
+    <div class="calc-tools">
+      <button type="button" class="calc-btn" data-calc-copy="bt">Copy link</button>
+      <button type="button" class="calc-btn" data-calc-reset="bt">Reset</button>
+      <span class="calc-status" role="status" aria-live="polite"></span>
+    </div>
+
+    <div class="ssb-grid">
+      <div class="ssb-card ssb-inputs">
+        <h2 class="ssb-h">Inputs</h2>
+
+        <div class="ssb-group-title">Node Level</div>
+        <div class="ssb-field">
+          <div class="ssb-seg ssb-seg-2" role="radiogroup" aria-label="Blunt Thorn level">
+            <label><input type="radio" name="bt-level" value="1"><span>Level 1</span></label>
+            <label><input type="radio" name="bt-level" value="2" checked><span>Level 2</span></label>
+          </div>
+        </div>
+
+        <div class="ssb-group-title">Crit Rate</div>
+        <div class="ssb-field">
+          <label for="bt-other">Crit Rate %</label>
+          <input id="bt-other" type="number" inputmode="decimal" min="0" max="150" step="0.01" value="0">
+          <div class="ssb-hint">Take it from your character window: Full Effect Info &gt; Attack &gt; Crit Rate. It already includes your Crit stat, so enter the total. Check it without party buffs on, so Back Attack and Crit Synergy are not counted twice.</div>
+        </div>
+
+        <div class="ssb-group-title">Crit Bonuses</div>
+        <div class="ssb-field">
+          <label class="ssb-check" for="bt-back">
+            <input type="checkbox" id="bt-back">
+            <span>Back Attack (+10% Crit Rate)</span>
+          </label>
+        </div>
+        <div class="ssb-field">
+          <label class="ssb-check" for="bt-synergy">
+            <input type="checkbox" id="bt-synergy">
+            <span>Crit Synergy (+10% Crit Rate)</span>
+          </label>
+        </div>
+        <div class="ssb-field">
+          <label class="ssb-check" for="bt-master">
+            <input type="checkbox" id="bt-master">
+            <span>Master (Ark Passive, +7% Crit Rate)</span>
+          </label>
+          <div class="ssb-hint">Only tick this if it is not already included in the Crit Rate above.</div>
+        </div>
+
+        <div class="ssb-group-title">Crit Engravings</div>
+        <div class="ssb-hint ssb-hint-top">Only add these if they are not already included in the Crit Rate above.</div>
+        <div class="ssb-field">
+          <label class="ssb-check" for="bt-adr">
+            <input type="checkbox" id="bt-adr">
+            <span>Adrenaline</span>
+          </label>
+        </div>
+        <div class="ssb-sub" id="bt-adr-sub" hidden>
+          <div class="ssb-field">
+            <label for="bt-adr-book">Book quality</label>
+            <select id="bt-adr-book" data-dd>
+              <option value="14">Legendary (+14%)</option>
+              <option value="20" selected>Relic (+20%)</option>
+            </select>
+            <div class="ssb-hint">At max stacks. An Ability Stone only adds Attack Power here, so it does not change crit.</div>
+          </div>
+        </div>
+        <div class="ssb-field">
+          <label class="ssb-check" for="bt-pd">
+            <input type="checkbox" id="bt-pd">
+            <span>Precise Dagger</span>
+          </label>
+        </div>
+        <div class="ssb-sub" id="bt-pd-sub" hidden>
+          <div class="ssb-field">
+            <label for="bt-pd-book">Book quality</label>
+            <select id="bt-pd-book" data-dd>
+              <option value="18">Legendary (+18%)</option>
+              <option value="21" selected>Relic (+21%)</option>
+            </select>
+          </div>
+          <div class="ssb-field">
+            <label for="bt-pd-stone">Ability Stone</label>
+            <select id="bt-pd-stone" data-dd>
+              <option value="0" selected>Not on the stone</option>
+              <option value="3">Level 1 (+3%)</option>
+              <option value="3.75">Level 2 (+3.75%)</option>
+              <option value="5.25">Level 3 (+5.25%)</option>
+              <option value="6">Level 4 (+6%)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="ssb-card ssb-results">
+        <h2 class="ssb-h">Results</h2>
+
+        <div class="ssb-stats">
+          <div class="ssb-stat ssb-stat-main">
+            <div class="ssb-label">Blunt Thorn Evolution Damage</div>
+            <div class="ssb-value" id="bt-totalEvo">0%</div>
+            <div class="ssb-muted" id="bt-totalCap">Max 75%</div>
+          </div>
+          <div class="ssb-stat">
+            <div class="ssb-label">Total Crit Rate</div>
+            <div class="ssb-value" id="bt-totalCrit">0%</div>
+            <div class="ssb-muted" id="bt-aboveCap">0% above the 80% cap</div>
+          </div>
+        </div>
+
+        <div class="ssb-progress">
+          <div class="ssb-progress-track"><div class="ssb-progress-bar" id="bt-progressBar"></div></div>
+          <div class="ssb-progress-text" id="bt-progressText"></div>
+        </div>
+
+        <div class="ssb-mini-grid">
+          <div class="ssb-mini ssb-mini-wide">
+            <div class="ssb-label">Crit Rate Needed to Max</div>
+            <div class="ssb-value-sm" id="bt-target">120%</div>
+            <div class="ssb-muted" id="bt-targetNote">80% cap + 40% converted</div>
+          </div>
+          <div class="ssb-mini">
+            <div class="ssb-label">Missing Crit</div>
+            <div class="ssb-value-sm" id="bt-missing">0%</div>
+            <div class="ssb-muted" id="bt-missingStat">0 crit stat</div>
+          </div>
+          <div class="ssb-mini">
+            <div class="ssb-label">Over-crit</div>
+            <div class="ssb-value-sm" id="bt-over">0%</div>
+            <div class="ssb-muted">wasted above the max</div>
+          </div>
+        </div>
+
+        <div class="ssb-bp">
+          <div class="ssb-label">Evolution Damage Breakdown</div>
+          <div class="ssb-bp-grid">
+            <div class="ssb-bp-item"><div class="ssb-label">Flat bonus</div><div class="ssb-value-sm" id="bt-flat">15%</div></div>
+            <div class="ssb-bp-item"><div class="ssb-label">From crit conversion</div><div class="ssb-value-sm" id="bt-conv">0%</div></div>
+            <div class="ssb-bp-item"><div class="ssb-label">Node cap</div><div class="ssb-value-sm" id="bt-cap">75%</div></div>
+          </div>
+        </div>
+
+        <div class="ssb-callouts" id="bt-callouts"></div>
+      </div>
+    </div>
+
+    <div class="ssb-card ssb-info">
+      <h2 class="ssb-h">How it is calculated</h2>
+      <div class="ssb-formula">
+        <code>Total crit: Crit Rate (Full Effect Info) + back attack 10 + crit synergy 10 + engravings</code>
+        <code>Adrenaline: 14 (Legendary) or 20 (Relic)</code>
+        <code>Precise Dagger: 18 (Legendary) or 21 (Relic), plus Ability Stone 3 / 3.75 / 5.25 / 6</code>
+        <code>Above cap: max(total crit - 80, 0)</code>
+        <code>Converted: above cap * conversion rate</code>
+        <code>Evolution Damage: min(flat + converted, node cap)</code>
+        <code>Crit needed: 80 + (node cap - flat) / conversion rate</code>
+        <code>Crit stat for 1% crit rate: 27.944</code>
+      </div>
+      <div class="ssb-legend">
+        <div><strong>Level 1</strong> flat 7.5%, conversion 125%, cap 52.5%, needs 116% crit</div>
+        <div><strong>Level 2</strong> flat 15%, conversion 150%, cap 75%, needs 120% crit</div>
+      </div>
+      <p class="ssb-credit">Values are taken from the in-game Blunt Thorn tooltip and can change with patches.</p>
+    </div>
+  </section>
+
+</main>
+<footer class="site-footer">Last updated 2 November 2026 · Paragon (Lost Ark Power Guide) is a fan-made reference. Lost Ark and its related names are trademarks of their respective owners.<br>Spotted a wrong number or a bug? <button type="button" class="link-btn" id="report-open">Report a mistake</button></footer>
+<!-- Phone navigation: bottom bar + More sheet (shown up to 640px; desktop keeps nav.tabs) -->
+<nav class="mnav" id="mnav" aria-label="Guide sections"><a class="mi" href="/" data-target="home"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 11l8-7 8 7v9h-5v-6h-6v6H4z"/></svg><span>Home</span></a><a class="mi on" href="/auction-calculator/" data-target="auction" aria-current="page"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h2M14 12h2M8 16h2M14 16h2"/></svg><span>Calcs</span></a><a class="mi" href="/accessories/" data-target="accessories"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3l6 6-6 12-6-12z"/><path d="M6 9h12"/></svg><span>Accessories</span></a><a class="mi" href="/bracelets/" data-target="bracelets"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="3.5"/></svg><span>Bracelets</span></a><button type="button" class="mi mnav-more" aria-expanded="false" aria-controls="mnav-sheet"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg><span>More</span></button></nav>
+<div class="mnav-dim" id="mnav-dim" hidden></div>
+<div class="mnav-sheet" id="mnav-sheet" role="dialog" aria-label="More sections" hidden><div class="mnav-handle" aria-hidden="true"></div><a class="mnav-row" href="/ark-grid/" data-target="arkgrid"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/></svg><b>Ark Grid</b><small>Cores · Astrogems</small></a><a class="mnav-row" href="/positional-attack/" data-target="positional"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 19L17 7M17 7V3h4v4h-4M19 19L7 7M7 7V3H3v4h4"/></svg><b>Combat</b><small>Positional · Buffs</small></a><a class="mnav-row" href="/paradise/" data-target="paradise"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3l2.2 5.6L20 9.3l-4.5 3.9L17 19l-5-3.2L7 19l1.5-5.8L4 9.3l5.8-.7z"/></svg><b>Paradise</b><small>Rewards</small></a><a class="mnav-row" href="/synergy/" data-target="synergy"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="8" cy="9" r="3"/><circle cx="16" cy="9" r="3"/><path d="M3 19c.8-3 2.8-4.5 5-4.5s4.2 1.5 5 4.5M11 19c.8-3 2.8-4.5 5-4.5s4.2 1.5 5 4.5"/></svg><b>Synergy</b><small>Class synergies</small></a><a class="mnav-row" href="/resources/" data-target="resources"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 4h10a4 4 0 0 1 4 4v12H9a4 4 0 0 1-4-4z"/><path d="M5 16a4 4 0 0 1 4-4h10"/></svg><b>Resources</b><small>External tools</small></a></div>
+
+
+<dialog class="report" id="report-dialog" aria-labelledby="report-title">
+  <div class="report-head">
+    <div>
+      <h2 id="report-title">Report a mistake</h2>
+      <p>No account needed. It&rsquo;s posted as a public GitHub issue.</p>
+    </div>
+    <button type="button" class="report-close" id="report-close">Close</button>
+  </div>
+  <form class="report-form" id="report-form" novalidate>
+    <div class="report-types" role="radiogroup" aria-label="Type of report">
+      <label><input type="radio" name="report-type" value="bug" checked><span>Bug</span></label>
+      <label><input type="radio" name="report-type" value="feature"><span>Feature request</span></label>
+    </div>
+    <label class="report-field">Title
+      <input type="text" id="report-title-input" maxlength="100" autocomplete="off" required>
+    </label>
+    <label class="report-field">Details
+      <textarea id="report-details" maxlength="2000" required></textarea>
+    </label>
+    <label class="report-field">Contact (optional, shown publicly)
+      <input type="text" id="report-contact" maxlength="60" autocomplete="off" placeholder="Discord or Reddit name">
+    </label>
+    <div class="report-trap" aria-hidden="true"><label>Leave this empty<input type="text" id="report-website" tabindex="-1" autocomplete="off"></label></div>
+    <div id="report-turnstile"></div>
+    <p class="report-note">The page you were on and your browser name are added so the problem can be reproduced. Reports are public, so please don&rsquo;t include personal info.</p>
+    <p class="report-status" id="report-status" role="status" aria-live="polite"></p>
+    <div class="report-actions">
+      <button type="button" id="report-cancel">Cancel</button>
+      <button type="submit" class="report-send" id="report-send">Send report</button>
+    </div>
+  </form>
+</dialog>
+
+
+
+<script src="/assets/site-1.js?v=f9f8ce94" defer></script>
+<script src="/assets/bluntthorn-1.js?v=1cd20707" defer></script>
+<script src="/assets/site-2.js?v=4960eb1a" defer></script>
+<script src="/assets/site-3.js?v=d50bc71d" defer></script>
+<!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "f06e3a7905e840ad87ec7f3891ed9b6c"}'></script>
+</body>
+</html>
