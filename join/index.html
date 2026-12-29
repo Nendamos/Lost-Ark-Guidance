@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Join a raid group · Paragon</title>
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#eb983a">
+<meta name="description" content="Log in with Discord, pick your character, and you’re in.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Paragon Raid Planner">
+<meta property="og:title" content="You’re invited to a Lost Ark raid group">
+<meta property="og:description" content="Log in with Discord, pick your character, and you’re in.">
+<meta name="twitter:card" content="summary">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<style>body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #0d0d0e; color: #eceae6; font: 1.1rem/1.5 system-ui, sans-serif; } a { color: #eb983a; }</style>
+<script>
+var c = /(?:^|-)([A-Z0-9]{8})$/.exec((location.hash || location.search).slice(1).toUpperCase());
+location.replace('/raid-planner/' + (c ? '?join=' + c[1] : '#groups'));
+</script>
+</head>
+<body><main><p>Opening your invite… <a href="/raid-planner/">Go to the Raid Planner</a></p></main></body>
+</html>

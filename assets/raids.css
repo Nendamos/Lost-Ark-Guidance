@@ -571,3 +571,29 @@
 .rp-dcmsg::before { content: 'P'; flex: none; width: 36px; height: 36px; border-radius: 50%; background: #eb983a; color: #14110a; font-weight: 800; display: grid; place-items: center; }
 .rp-dcmsg > div { min-width: 0; flex: 1; } .rp-dcmsg small { background: #5058c8; color: #fff; border-radius: 4px; padding: 1px 5px; font-size: .65rem; font-weight: 700; }
 .rp-dcembed { margin-top: 5px; padding: 8px 12px; border-left: 4px solid #eb983a; border-radius: 4px; background: #2b2d31; display: flex; flex-direction: column; } .rp-dcembed b { color: #fff; }
+
+/* ===== Friend list ===== */
+#raids .rp-addfr { font: inherit; flex: 1 1 auto; min-height: 36px; padding: 0 var(--sp-6); text-align: left; font-size: var(--fs-88); font-weight: 600; color: var(--gold); background: none; border: 0; border-radius: var(--r-md); cursor: pointer; }
+#raids .rp-addfr:hover { background: color-mix(in srgb, var(--gold) 12%, transparent); }
+#raids .rp-box.small.rp-fr { position: relative; padding: 0; }
+#raids .rp-fr h3 { margin: 0; display: block; }
+#raids .rp-frbtn { font: inherit; width: 100%; min-height: 60px; display: flex; align-items: center; gap: var(--sp-6); padding: var(--sp-6) var(--sp-8); color: var(--text); text-align: left; background: none; border: 0; border-radius: inherit; cursor: pointer; }
+#raids .rp-frbtn:hover { background: color-mix(in srgb, var(--text) 5%, transparent); }
+#raids .rp-frbtn .rp-cn { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; } #raids .rp-frbtn .rp-cn b, #raids .rp-frbtn .rp-cn small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#raids .rp-frbtn .rp-cn small { margin: 0; color: var(--text-dim); font-size: var(--fs-80); font-weight: 400; }
+#raids .rp-fr:has(> .rp-x) .rp-frbtn { padding-right: 52px; }
+#raids .rp-fr > .rp-x { position: absolute; top: 12px; right: 8px; margin: 0; }
+#raids .rp-fr .rp-chars, #raids .rp-fr .rp-empty { margin: 0; padding: 0 var(--sp-8) var(--sp-8); }
+#raids .rp-chev { flex: none; width: 8px; height: 8px; margin: 0 4px; border: solid var(--text-dim); border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg); }
+#raids [aria-expanded="true"] > .rp-chev, #raids [open] > summary > .rp-chev { transform: translateY(2px) rotate(225deg); }
+#raids .rp-frpick summary { list-style: none; cursor: pointer; } #raids .rp-frpick summary::-webkit-details-marker { display: none; }
+#raids .rp-frpick .rp-jlist { margin: var(--sp-5) 0 var(--sp-5) var(--sp-12); }
+#raids .rp-frtop { padding-left: 12px; } #raids .rp-frtop svg { width: 17px; height: 17px; color: var(--gold); }
+#raids .rp-frtop small { font-size: var(--fs-80); font-weight: 600; color: var(--text-dim); }
+#raids .rp-dlg .rp-others { grid-template-columns: 1fr; }
+@media (max-width: 640px) { #raids .rp-top { flex-wrap: wrap; } #raids #rp-acct { width: 100%; margin: 0 0 var(--sp-8); } #raids .rp-frtop { order: -1; margin-right: auto; } }
+@media (max-width: 360px) { #raids #rp-acct { gap: 6px; } #raids .rp-acct { gap: 6px; } #raids .rp-acct:not(.rp-frtop) > span { max-width: 48px; } }
+@media (max-width: 640px) { #raids .rp-infobox { top: 100%; } }
+#raids .rp-others .rp-ingr { order: 10; flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 5px; }
+#raids .rp-ingr em { display: inline-flex; align-items: center; gap: 4px; min-width: 0; overflow-wrap: anywhere; font-style: normal; font-size: var(--fs-70); font-weight: 700; color: #c9b3f5; background: color-mix(in srgb, var(--purple) 18%, transparent); border-radius: var(--r-sm); padding: 3px 7px; }
+#raids .rp-ingr svg { width: 13px; height: 13px; flex: none; }

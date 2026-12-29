@@ -61,7 +61,7 @@
   const view = { tab: 'week', wk: startWeek(), addOpen: false };
   const h0 = location.hash.slice(1);
   if (TABS.some((t) => t[0] === h0)) view.tab = h0;
-  // An invite link is /raid-planner/?join=CODE. Keep it through login and the first character, and tidy the address.
+  // An invite link is /join#CODE, which opens /raid-planner/?join=CODE. The group's name may stand before the code. Keep it through login and the first character, and tidy the address.
   const store = { // kept for as long as a link works, also if the login finishes in another tab
     get: () => { try { const [c, t] = (localStorage.getItem('rp-join') || '').split('.'); return /^[A-Z0-9]{8}$/.test(c) && Date.now() - t < 6048e5 ? c : ''; } catch (e) { return ''; } },
     set: (v) => { try { if (v) localStorage.setItem('rp-join', v + '.' + Date.now()); else localStorage.removeItem('rp-join'); } catch (e) { /* private mode */ } }
@@ -89,6 +89,8 @@
   const inG = (g, pid) => !!g && g.slots.some((m) => m && m.p === pid);
   const myGroups = () => S.groups.filter((g) => inG(g, S.me));
   const shareGroup = (pid) => pid === S.me || S.groups.some((g) => inG(g, S.me) && inG(g, pid));
+  const isFriend = (pid) => pid !== S.me && (shareGroup(pid) || (S.friends || []).includes(pid)); // everyone I share a group with, or shared one with before
+  const mainOf = (pid) => S.chars.filter((c) => c.pid === pid).sort(byMain)[0]; // no star yet = the highest one
   const gSize = (g) => g.size || 8;
   const freeOf = (wk, pid) => ((S.free[wk] || {})[pid]) || [null, null, null, null, null, null, null];
   const spots = (r) => {
@@ -114,7 +116,7 @@
   const tEl = root.querySelector('#rp-toast');
   let undoFn = null, tT;
   function toast(msg, undo) {
-    undoFn = undo || null;
+    undoFn = undo || null; const home = dlg.open ? dlg : root; if (tEl.parentNode !== home) home.appendChild(tEl); // a message must show above an open pop-up
     tEl.innerHTML = '<span>' + esc(msg) + '</span>' + (undo ? '<button type="button" data-act="undo">Undo</button>' : '');
     tEl.classList.add('on'); clearTimeout(tT); tT = setTimeout(() => tEl.classList.remove('on'), undo ? 7000 : 5000);
   }
@@ -130,7 +132,7 @@
     if (!r.ok) { const x = new Error(j.error === 'login' ? 'Please log in again.' : j.error || 'Something went wrong.'); x.status = r.status; x.out = j.error === 'login'; throw x; }
     return j;
   }
-  function setState(st) { S = st; mode = 'in'; lastSync = Date.now(); if (!dlg.open) render(); else drawRaid(); }
+  function setState(st) { S = st; mode = 'in'; lastSync = Date.now(); if (!dlg.open) render(); else redraw(); }
   // One change at a time, in the order you tapped. Only the last answer is shown, so quick taps never flicker back.
   function send(a, q) {
     waiting++; sent++;
@@ -194,7 +196,7 @@
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !info.hidden) showInfo(false); });
   function renderHead() {
     if (mode !== 'in') showInfo(false);
-    acct.innerHTML = mode === 'in' ? '<button type="button" class="rp-info" data-act="info" data-k="info" aria-expanded="' + !info.hidden + '" aria-controls="rp-infobox" aria-label="How it works"><span aria-hidden="true">i</span></button><button type="button" class="rp-acct" data-act="account" data-k="acct" aria-label="Your account: ' + esc(me().name) + '">' + dot(me()) + '<span>' + esc(me().name) + '</span><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>' : '';
+    acct.innerHTML = mode === 'in' ? '<button type="button" class="rp-info" data-act="info" data-k="info" aria-expanded="' + !info.hidden + '" aria-controls="rp-infobox" aria-label="How it works"><span aria-hidden="true">i</span></button><button type="button" class="rp-acct rp-frtop" data-act="friends" data-k="friends">' + PEOPLE_SVG + '<span>Friends</span><small>' + friends().length + '</small></button><button type="button" class="rp-acct" data-act="account" data-k="acct" aria-label="Your account: ' + esc(me().name) + '">' + dot(me()) + '<span>' + esc(me().name) + '</span><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>' : '';
     if (mode !== 'in') { head.innerHTML = ''; return; }
     head.innerHTML = '<div class="rp-tabs" role="tablist" aria-label="Raid planner">' + TABS.map(([k, n]) =>
       '<button type="button" role="tab" id="rp-tab-' + k + '" aria-controls="rp-view" aria-selected="' + (view.tab === k) + '" tabindex="' + (view.tab === k ? 0 : -1) + '" data-tab="' + k + '">' + n + '</button>').join('') + '</div>' + inviteBar();
@@ -343,12 +345,12 @@
   /* ---------- Rosters ---------- */
   const isMain = (c) => { const pl = P(c.pid); return !!pl && pl.main === c.id; };
   const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z" fill="currentColor"/></svg>';
-  function charRow(c, editable) {
+  function charRow(c, editable, groups) { // groups = the tags under a friend's character
     const main = isMain(c);
     const star = editable
       ? '<button type="button" class="rp-star' + (main ? ' on' : '') + '" data-act="main" data-id="' + c.id + '" data-k="st' + c.id + '" aria-pressed="' + main + '" aria-label="' + esc(c.name) + (main ? ' is your main' : ': make this your main') + '" title="' + (main ? 'Your main' : 'Make this your main') + '">' + STAR + '</button>'
       : (main ? '<span class="rp-star on static" title="Main character">' + STAR + '<span class="rp-vh">Main character</span></span>' : '<span class="rp-star static"></span>');
-    return '<li class="rp-ch' + (main ? ' main' : '') + '">' + classIcon(c.cls, 30) + (editable ? '<button type="button" class="rp-cn rp-edit" data-act="editchar" data-id="' + c.id + '" data-k="ed' + c.id + '" title="Change name, class or item level">' : '<span class="rp-cn">') + '<b>' + esc(c.name) + (main ? ' <span class="rp-mainlbl">Main</span>' : '') + '</b><small>' + esc(c.cls) + ' · ' + c.ilvl + (editable ? ' <span class="rp-pen" aria-hidden="true">\u270e</span><span class="rp-vh"> Change</span>' : '') + '</small>' + (editable ? '</button>' : '</span>') + weekRow(c, editable) + star +
+    return '<li class="rp-ch' + (main ? ' main' : '') + '">' + classIcon(c.cls, 30) + (editable ? '<button type="button" class="rp-cn rp-edit" data-act="editchar" data-id="' + c.id + '" data-k="ed' + c.id + '" title="Change name, class or item level">' : '<span class="rp-cn">') + '<b>' + esc(c.name) + (main ? ' <span class="rp-mainlbl">Main</span>' : '') + '</b><small>' + esc(c.cls) + ' · ' + c.ilvl + (editable ? ' <span class="rp-pen" aria-hidden="true">\u270e</span><span class="rp-vh"> Change</span>' : '') + '</small>' + (editable ? '</button>' : '</span>') + weekRow(c, editable) + (groups || '') + star +
       (editable ? '<button type="button" class="rp-rolebtn ' + c.role + '" data-act="role" data-id="' + c.id + '" data-k="ro' + c.id + '" aria-label="' + esc(c.name) + ' is ' + (c.role === 'sup' ? 'Support' : 'DPS') + '. Tap to switch">' + roleIcon(c.role) + '<span class="rp-rbl">' + (c.role === 'sup' ? 'Support' : 'DPS') + '</span></button>' +
         '<button type="button" class="rp-x" data-act="delchar" data-id="' + c.id + '" data-k="x' + c.id + '" aria-label="Remove ' + esc(c.name) + '">×</button>'
         : '<span class="rp-rolelbl ' + c.role + '">' + roleIcon(c.role) + '<span class="rp-vh">' + (c.role === 'sup' ? 'Support' : 'DPS') + '</span></span>') + '</li>';
@@ -432,7 +434,7 @@
     const at = '" data-g="' + g.id + '" data-pos="' + i + '">', num = '<span class="rp-sn" aria-hidden="true">' + (i + 1) + '</span>';
     const up = lift && lift.g === g.id ? lift.user : null; // someone was picked up with a tap: every other spot says "Move here"
     const here = up && !(m && m.p === up) ? '<button type="button" class="rp-btn rp-here" data-act="dropat" data-id="' + g.id + '" data-v="' + i + '" aria-label="Move to spot ' + (i + 1) + '">Move here</button>' : '';
-    if (!m) return '<li class="rp-slot empty' + at + (o.fixed ? '' : '<span class="rp-grip ghost" aria-hidden="true"></span>') + num + '<span class="rp-open2">Open spot</span>' + here + '</li>';
+    if (!m) return '<li class="rp-slot empty' + at + (o.fixed ? '' : '<span class="rp-grip ghost" aria-hidden="true"></span>') + num + '' + (o.fixed || o.raid || here ? '<span class="rp-open2">Open spot</span>' : '<button type="button" class="rp-addfr" data-act="addfriend" data-id="' + g.id + '" data-v="' + i + '" data-k="af' + g.id + i + '" aria-label="Add a friend to spot ' + (i + 1) + ' of ' + esc(g.name) + '">+ Add a friend</button>') + here + '</li>';
     const c = C(m.c), pl = P(m.p); if (!c || !pl) return '';
     const me = m.p === S.me, k = g.id + c.id;
     const n = o.fixed ? num : '<button type="button" class="rp-grip" data-act="grip" data-id="' + g.id + '" data-v="' + i + '" data-k="gr' + k + '" aria-pressed="' + (up === m.p) + '" aria-label="Move ' + esc(c.name) + ', spot ' + (i + 1) + '" title="Drag to move">' + GRIP + '</button>' + num;
@@ -496,13 +498,13 @@
   }
   function openDlg(html, back) {
     if (!dlg.open) dlgReturn = back || document.activeElement;
-    raidOpen = null; dlg.classList.remove('raid'); dlg.innerHTML = html;
+    root.appendChild(tEl); raidOpen = null; dlg.classList.remove('raid'); dlg.innerHTML = html;
     if (!dlg.open) dlg.showModal();
     const f = dlg.querySelector('form select, .rp-jc:not([disabled]), .rp-row button'); if (f) f.focus();
   }
   function closeDlg() { if (dlg.open) dlg.close(); }
   dlg.addEventListener('cancel', (e) => { if (raidOpen && (lift || (drag && drag.on))) { e.preventDefault(); lift = null; dragStop(false); drawRaid(); } }); // Escape first puts the player back
-  dlg.addEventListener('close', () => { if (dlg.open) return; moving = null; confirmFn = null; raidOpen = null; lift = null; dlg.innerHTML = ''; const k = dlgReturn && dlgReturn.dataset && dlgReturn.dataset.k; render(); const el = k && root.querySelector('[data-k="' + CSS.escape(k) + '"]'); if (el) el.focus(); });
+  dlg.addEventListener('close', () => { if (dlg.open) return; moving = null; confirmFn = null; raidOpen = null; lift = null; root.appendChild(tEl); dlg.innerHTML = ''; const k = dlgReturn && dlgReturn.dataset && dlgReturn.dataset.k; render(); const el = k && root.querySelector('[data-k="' + CSS.escape(k) + '"]'); if (el) el.focus(); });
   dlg.addEventListener('click', (e) => { if (e.target === dlg) closeDlg(); });
   const dHead = (t) => '<div class="rp-dhead"><h2 id="rp-dlg-title">' + t + '</h2><button type="button" class="rp-x" data-act="close" aria-label="Close">×</button></div>';
 
@@ -572,7 +574,7 @@
   function standIns(r, without) {
     const s = spots(r), k = r.raid, booked = bookedFor(r.wk, k), inIt = new Set(r.who.map((x) => C(x) && C(x).pid)); if (without) s[without.role]--;
     const free = (p) => freeOf(r.wk, p)[r.day], wants = (c) => weeklyOf(c).includes(k), best = new Map();
-    S.chars.filter((c) => c.pid !== S.me && shareGroup(c.pid) && P(c.pid) && !inIt.has(c.pid) && free(c.pid) !== 0 && !whyNot(c, k, r.diff, booked, s, r.wk))
+    S.chars.filter((c) => isFriend(c.pid) && P(c.pid) && !inIt.has(c.pid) && free(c.pid) !== 0 && !whyNot(c, k, r.diff, booked, s, r.wk))
       .sort((a, b) => wants(b) - wants(a) || b.ilvl - a.ilvl).forEach((c) => { if (!best.has(c.pid)) best.set(c.pid, c); });
     return [...best.values()].sort((a, b) => (free(b.pid) === 1) - (free(a.pid) === 1)).slice(0, 5).map((c) => ({ c, free: free(c.pid) === 1 }));
   }
@@ -655,6 +657,35 @@
     dlg.querySelector('input').focus();
   }
   const joinWith = (code, char, btn) => act('joingroup', { code, char }, { btn, then: (j) => { const g = G(j.res.id); setPending(''); view.tab = 'groups'; doneDlg(); setTab('groups'); focusK('lg' + g.id); toast('You joined ' + g.name + ' with ' + C(char).name + '.'); } });
+  /* Friends: the list (button at the top right), put one straight into a group */
+  const openFr = new Set(), friends = () => S.players.filter((p) => isFriend(p.id)).sort((a, b) => a.name.localeCompare(b.name)); // openFr = friends whose full roster is open
+  const inGroups = (cid) => { const l = myGroups().filter((g) => g.slots.some((m) => m && m.c === cid)); return l.length ? '<span class="rp-ingr"><span class="rp-vh">Groups: </span>' + l.map((g) => '<em>' + PEOPLE_SVG + esc(g.name) + '</em>').join('') + '</span>' : ''; }; // only groups I am in too
+  function friendsDialog() {
+    openDlg(dHead('Your friends') + '<p class="rp-dsub">Everyone you are in a group with is added here by itself. Tap a friend to see all their characters.</p><div class="rp-others"></div>');
+    drawFriends(); dlg.querySelector('.rp-x').focus(); dlg.scrollTop = 0;
+  }
+  function drawFriends() { // also when something changed while the list is open
+    const box = dlg.open && dlg.querySelector('.rp-others'); if (!box) return;
+    const l = friends(), k = dlg.contains(document.activeElement) && document.activeElement.dataset.k;
+    box.innerHTML = l.length ? l.map((p) => {
+      const cs = S.chars.filter((c) => c.pid === p.id).sort(byMain), m = cs[0], on = openFr.has(p.id);
+      return '<section class="rp-box small rp-fr" style="--c:' + p.color + '"><h3><button type="button" class="rp-frbtn" data-act="friend" data-id="' + p.id + '" data-k="fr-' + p.id + '" aria-expanded="' + on + '">' + (m ? classIcon(m.cls, 34) : dot(p)) + '<span class="rp-cn"><b>' + esc(p.name) + '</b><small>' + (m ? esc(m.name) + ' \u00b7 ' + m.ilvl : 'No characters yet') + '</small></span>' + (m ? roleIcon(m.role) : '') + '<span class="rp-chev" aria-hidden="true"></span></button></h3>' +
+        (shareGroup(p.id) ? '' : '<button type="button" class="rp-x" data-act="unfriend" data-id="' + p.id + '" data-k="uf' + p.id + '" aria-label="Remove ' + esc(p.name) + ' from your friends" title="Remove friend">\u00d7</button>') +
+        (on ? (cs.length ? '<ul class="rp-chars">' + cs.map((c) => charRow(c, false, inGroups(c.id))).join('') + '</ul>' : '<p class="rp-empty">No characters yet</p>') : '') + '</section>';
+    }).join('') : '<p class="rp-empty">No friends yet. As soon as you are in a group with someone, they show up here.</p>';
+    if (k) focusK(k);
+  }
+  function friendDialog(g, i) {
+    const l = friends().filter((p) => !inG(g, p.id) && mainOf(p.id));
+    const pick = (c, inner, k) => '<button type="button" class="rp-jc" data-act="doaddfriend" data-id="' + g.id + '" data-v="' + c.id + '" data-pos="' + i + '">' + inner + roleIcon(c.role) + (k || '') + '</button>';
+    const face = (p, c) => classIcon(c.cls, 34) + '<span class="rp-cn"><b>' + esc(p.name) + '</b><small>' + esc(c.name) + ' \u00b7 ' + c.ilvl + '</small></span>';
+    openDlg(dHead('Add a friend') + '<p class="rp-dsub">To <b>' + esc(g.name) + '</b>. ' + (l.length ? 'Pick a friend, then the character they should bring.' : S.players.some((p) => isFriend(p.id) && !inG(g, p.id)) ? 'Your other friends have no characters yet.' : 'You have no other friends on your list yet. Send someone the invite link.') + '</p>' + (l.length ? '<ul class="rp-jlist">' + l.map((p) => {
+      const cs = S.chars.filter((c) => c.pid === p.id).sort(byMain);
+      return '<li>' + (cs.length === 1 ? pick(cs[0], face(p, cs[0])) : '<details class="rp-frpick" name="rp-frpick"><summary class="rp-jc">' + face(p, cs[0]) + '<span class="rp-chev" aria-hidden="true"></span></summary><ul class="rp-jlist">' + cs.map((c) => '<li>' + pick(c, classIcon(c.cls, 30) + '<span class="rp-cn"><b>' + esc(c.name) + '</b><small>' + esc(c.cls) + ' \u00b7 ' + c.ilvl + '</small></span>') + '</li>').join('') + '</ul></details>') + '</li>';
+    }).join('') + '</ul>' : '') +
+      '<div class="rp-row"><button type="button" class="rp-btn" data-act="invite" data-id="' + g.id + '">Someone new? Copy invite link</button><button type="button" class="rp-btn" data-act="close">Cancel</button></div>');
+    dlg.querySelector('.rp-x').focus(); dlg.scrollTop = 0;
+  }
   function editDialog(c) {
     openDlg(dHead('Change ' + esc(c.name)) + '<form class="rp-dform" data-act="editchar" data-id="' + c.id + '"><label>Item level<input name="ilvl" type="number" inputmode="numeric" required min="1500" max="1800" value="' + c.ilvl + '"></label>' +
       '<label>Name<input name="name" required maxlength="16" autocomplete="off" value="' + esc(c.name) + '"></label>' +
@@ -662,7 +693,7 @@
       '<div class="rp-row"><button type="submit" class="rp-btn go">Save</button><button type="button" class="rp-btn" data-act="close">Cancel</button></div></form>');
     const i = dlg.querySelector('input'); i.focus(); i.select();
   }
-  const PRIVACY = '<p>We keep your Discord ID and name, plus what you type here: characters, groups, raids, free days and notes. If you turn on Discord reminders, we also keep the link to that channel, and nobody can see it. People in your groups can see those. We never get your email, password or messages.</p>' +
+  const PRIVACY = '<p>We keep your Discord ID and name, plus what you type here: characters, groups, raids, free days and notes. If you turn on Discord reminders, we also keep the link to that channel, and nobody can see it. People in your groups can see those. Friends you no longer share a group with only see your name, characters, their weekly raids and open raids, until one of you removes the other. We never get your email, password or messages.</p>' +
     '<p>It is stored with Cloudflare and used only to run this planner. Past weeks are deleted after about a month. One cookie keeps you logged in for 90 days.</p>';
   function accountDialog() {
     openDlg(dHead('Your account') + '<form class="rp-dform" data-act="setname"><label>Name your friends see<input name="name" required maxlength="20" autocomplete="off" value="' + esc(me().name) + '"></label>' +
@@ -675,7 +706,10 @@
     openDlg(dHead('Your invite link') + '<div class="rp-dform"><label>Copy this and send it to your friends<input readonly value="' + esc(link) + '"></label></div><div class="rp-row"><button type="button" class="rp-btn go" data-act="copylink">Copy</button><button type="button" class="rp-btn" data-act="close">Close</button></div>');
     const i = dlg.querySelector('input'); i.focus(); i.select();
   }
-  const linkOf = (code) => location.origin + '/raid-planner/?join=' + code;
+  const linkOf = (code) => { // the name is only for show, the code at the end is what counts
+    const g = S && S.groups.find((x) => x.code === code), n = g ? g.name.normalize('NFD').replace(/[\u0300-\u036f'\u2019]/g, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-+|-+$/g, '') : '';
+    return location.origin + '/join#' + (n ? n + '-' : '') + code;
+  };
   function copyLink(code, msg) {
     const link = linkOf(code);
     try { navigator.clipboard.writeText(link).then(() => toast(msg || 'Invite link copied. Paste it to your friends in Discord. It works for 7 days.'), () => linkDialog(link)); } catch (e) { linkDialog(link); }
@@ -711,6 +745,7 @@
       (view.tab === 'planner' ? '' : '<button type="button" class="rp-btn go" data-act="toplanner">Open in Raid planner</button>') + '<button type="button" class="rp-btn" data-act="close">Close</button></div>');
     dlg.classList.add('raid'); raidOpen = r.id; drawRaid(); dlg.querySelector('.rp-x').focus(); dlg.scrollTop = 0;
   }
+  function redraw() { drawFriends(); drawRaid(); }
   function drawRaid() { // (re)draws the parties in the open pop-up, also when a friend changed something
     if (!raidOpen || !dlg.open || (drag && drag.on)) { if (drag && drag.on) drag.late = true; return; }
     const r = S.raids.find((x) => x.id === raidOpen); if (!r) { lift = null; closeDlg(); toast('That raid is gone.'); return; }
@@ -777,6 +812,11 @@
         return;
       }
       case 'openinvite': openInvite(pending); return;
+      case 'friend': if (!openFr.delete(id)) openFr.add(id); drawFriends(); return;
+      case 'friends': friendsDialog(); return;
+      case 'addfriend': { const g = G(id); if (g) friendDialog(g, +v); return; }
+      case 'doaddfriend': { const g = G(id), c = C(v); if (!g || !c || !P(c.pid)) { closeDlg(); return; } const n = P(c.pid).name; act('addfriend', { id, char: v, pos: +b.dataset.pos }, { btn: b, then: () => { doneDlg('gr' + id + v); toast(n + ' is now in ' + g.name + ' with ' + c.name + '.', () => act('kick', { id, user: c.pid }, { msg: 'Undone.' })); } }); return; }
+      case 'unfriend': { const n = P(id).name; askSure('Remove ' + n + '?', 'You disappear from each other\u2019s friends list. You become friends again if you join a group together.', 'Remove friend', (btn) => act('unfriend', { id }, { btn, then: () => { openFr.delete(id); doneDlg('friends'); friendsDialog(); toast(n + ' was removed from your friends.'); } })); return; }
       case 'noinvite': setPending(''); render(); focusK('jc'); toast('Invite put away. Open the link again if you change your mind.'); return;
       case 'torosters': if (dlg.open) doneDlg(); view.addOpen = false; setTab('rosters'); focusK('an'); return;
       case 'copylink': { const i = dlg.querySelector('input'); i.select(); try { navigator.clipboard.writeText(i.value).then(() => { b.textContent = 'Copied'; }, () => document.execCommand('copy')); } catch (e) { document.execCommand('copy'); } return; }
@@ -943,7 +983,7 @@
       if (!name) { toast('Give the group a name.'); return; }
       act('newgroup', { name, size: +fd.get('size'), char: fd.get('char') }, { btn, then: (j) => { view.addOpen = false; render('newgroup'); focusK('iv' + j.res.id); toast('Made ' + name + '. Copy the invite link and send it to your friends.'); } });
     } else if (f.dataset.act === 'joincode') {
-      const m = String(fd.get('code') || '').trim().match(/(?:join=|^)([A-Za-z0-9]{8})(?![A-Za-z0-9])/);
+      const m = String(fd.get('code') || '').trim().match(/(?:join=|join\/?#(?:[A-Za-z0-9-]*-)?|^)([A-Za-z0-9]{8})(?![A-Za-z0-9-])/);
       if (!m) { toast('That doesn\u2019t look like an invite link. Ask your friend to copy it again.'); return; }
       f.reset(); openInvite(m[1].toUpperCase());
     } else if (f.dataset.act === 'rename') {
