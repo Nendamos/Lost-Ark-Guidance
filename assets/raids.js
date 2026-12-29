@@ -62,13 +62,16 @@
   const h0 = location.hash.slice(1);
   if (TABS.some((t) => t[0] === h0)) view.tab = h0;
   // An invite link is /raid-planner/?join=CODE. Keep it through login and the first character, and tidy the address.
-  const store = { get: () => { try { return sessionStorage.getItem('rp-join') || ''; } catch (e) { return ''; } }, set: (v) => { try { if (v) sessionStorage.setItem('rp-join', v); else sessionStorage.removeItem('rp-join'); } catch (e) { /* private mode */ } } };
-  let pending = store.get();
+  const store = { // kept for as long as a link works, also if the login finishes in another tab
+    get: () => { try { const [c, t] = (localStorage.getItem('rp-join') || '').split('.'); return /^[A-Z0-9]{8}$/.test(c) && Date.now() - t < 6048e5 ? c : ''; } catch (e) { return ''; } },
+    set: (v) => { try { if (v) localStorage.setItem('rp-join', v + '.' + Date.now()); else localStorage.removeItem('rp-join'); } catch (e) { /* private mode */ } }
+  };
+  let pending = store.get(), fromLink = false; // fromLink: this visit started with the link, so open the character picker
   const setPending = (c) => { pending = c; if (!c) invited = null; store.set(c); };
   (function () {
     const q = new URLSearchParams(location.search), j = (q.get('join') || '').toUpperCase(), l = q.get('login');
-    if (/^[A-Z0-9]{8}$/.test(j)) setPending(j);
-    if (l) loginMsg = l === 'cancelled' ? 'You cancelled the Discord login. No problem, try again when you like.' : 'The Discord login didn\u2019t work. Please try again.';
+    if (/^[A-Z0-9]{8}$/.test(j)) { setPending(j); fromLink = true; }
+    if (l) loginMsg = l === 'cancelled' ? 'You cancelled the Discord login. No problem, try again when you like.' : 'The Discord login didn\u2019t finish. Please try once more.';
     if (j || l) try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) { /* keep the address */ }
   })();
 
@@ -163,8 +166,11 @@
     acct.innerHTML = mode === 'in' ? '<button type="button" class="rp-acct" data-act="account" data-k="acct" aria-label="Your account: ' + esc(me().name) + '">' + dot(me()) + '<span>' + esc(me().name) + '</span><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>' : '';
     if (mode !== 'in') { head.innerHTML = ''; return; }
     head.innerHTML = '<div class="rp-tabs" role="tablist" aria-label="Raid planner">' + TABS.map(([k, n]) =>
-      '<button type="button" role="tab" id="rp-tab-' + k + '" aria-controls="rp-view" aria-selected="' + (view.tab === k) + '" tabindex="' + (view.tab === k ? 0 : -1) + '" data-tab="' + k + '">' + n + '</button>').join('') + '</div>' +
-      '';
+      '<button type="button" role="tab" id="rp-tab-' + k + '" aria-controls="rp-view" aria-selected="' + (view.tab === k) + '" tabindex="' + (view.tab === k ? 0 : -1) + '" data-tab="' + k + '">' + n + '</button>').join('') + '</div>' + inviteBar();
+  }
+  function inviteBar() { // stays on every tab until you join or say no
+    if (!pending || !invited) return '';
+    return '<div class="rp-invbar" role="region" aria-label="Invite"><p>You\u2019re invited to <b>' + esc(invited.name) + '</b></p><div class="rp-row"><button type="button" class="rp-btn go" data-act="openinvite" data-k="oi">Join</button><button type="button" class="rp-btn" data-act="noinvite">No thanks</button></div></div>';
   }
   function weekNav() {
     const o = wkOffset(view.wk);
@@ -278,18 +284,20 @@
         '<button type="button" class="rp-x" data-act="delchar" data-id="' + c.id + '" data-k="x' + c.id + '" aria-label="Remove ' + esc(c.name) + '">×</button>'
         : '<span class="rp-rolelbl ' + c.role + '">' + roleIcon(c.role) + '<span class="rp-vh">' + (c.role === 'sup' ? 'Support' : 'DPS') + '</span></span>') + '</li>';
   }
+  const charFields = (n, c1, i) =>
+      '<label>Name<input name="name" required maxlength="16" autocomplete="off" placeholder="Character name" data-k="' + n + '"></label>' +
+      '<label>Class<select name="cls" required data-k="' + c1 + '"><option value="">Choose your class</option>' + CLASSES.map((c) => '<option>' + c + '</option>').join('') + '</select></label>' +
+      '<label>Item level<input name="ilvl" type="number" inputmode="numeric" required min="1500" max="1800" value="1720" data-k="' + i + '"></label>' +
+      '<fieldset class="rp-rolepick"><legend>Role</legend>' +
+      '<label class="sup"><input type="radio" name="role" value="sup">' + roleIcon('sup') + 'Support</label>' +
+      '<label class="dps"><input type="radio" name="role" value="dps" checked>' + roleIcon('dps') + 'DPS</label></fieldset>';
   function rRosters() {
     const mine = myChars();
-    let h = mine.length ? '' : '<div class="rp-box rp-hello"><h2 class="rp-h">' + (pending ? 'You\u2019re invited' + (invited ? ' to ' + esc(invited.name) : '') + '!' : 'Welcome, ' + esc(me().name) + '!') + '</h2><p>' + (pending ? 'Add the character you want to bring, then you can join the group.' : 'Start by adding your characters. Then make a group and send your friends the invite link, or open a link they sent you.') + '</p></div>';
+    let h = mine.length || pending ? '' : '<div class="rp-box rp-hello"><h2 class="rp-h">Welcome, ' + esc(me().name) + '!</h2><p>Start by adding your characters. Then make a group and send your friends the invite link, or open a link they sent you.</p></div>';
     h += '<section class="rp-box"><h2 class="rp-h">Your characters</h2>';
     h += mine.length ? '<ul class="rp-chars">' + mine.map((c) => charRow(c, true)).join('') + '</ul>' : '<p class="rp-empty">No characters yet. Add your first one below.</p>';
     h += '<form class="rp-addform" data-act="addchar"><h3>Add a character</h3>' +
-      '<label>Name<input name="name" required maxlength="16" autocomplete="off" placeholder="Character name" data-k="an"></label>' +
-      '<label>Class<select name="cls" data-k="ac">' + CLASSES.map((c) => '<option>' + c + '</option>').join('') + '</select></label>' +
-      '<label>Item level<input name="ilvl" type="number" inputmode="numeric" required min="1500" max="1800" value="1720" data-k="ai"></label>' +
-      '<fieldset class="rp-rolepick"><legend>Role</legend>' +
-      '<label class="sup"><input type="radio" name="role" value="sup">' + roleIcon('sup') + 'Support</label>' +
-      '<label class="dps"><input type="radio" name="role" value="dps" checked>' + roleIcon('dps') + 'DPS</label></fieldset>' +
+      charFields('an', 'ac', 'ai') +
       '<button type="submit" class="rp-btn go">Add character</button></form></section>';
     const others = S.players.filter((p) => p.id !== S.me && shareGroup(p.id));
     h += '<h2 class="rp-h">People in your groups</h2>' + (others.length ? '' : '<p class="rp-empty">Join a group to see other people\u2019s characters here.</p>') + '<div class="rp-others">' + others.map((p) => {
@@ -368,7 +376,7 @@
     const f = dlg.querySelector('form select, .rp-jc:not([disabled]), .rp-row button'); if (f) f.focus();
   }
   function closeDlg() { if (dlg.open) dlg.close(); }
-  dlg.addEventListener('close', () => { confirmFn = null; if (view.inviteDlg) { view.inviteDlg = false; setPending(''); } const k = dlgReturn && dlgReturn.dataset && dlgReturn.dataset.k; render(); const el = k && root.querySelector('[data-k="' + CSS.escape(k) + '"]'); if (el) el.focus(); });
+  dlg.addEventListener('close', () => { confirmFn = null; const k = dlgReturn && dlgReturn.dataset && dlgReturn.dataset.k; render(); const el = k && root.querySelector('[data-k="' + CSS.escape(k) + '"]'); if (el) el.focus(); });
   dlg.addEventListener('click', (e) => { if (e.target === dlg) closeDlg(); });
   const dHead = (t) => '<div class="rp-dhead"><h2 id="rp-dlg-title">' + t + '</h2><button type="button" class="rp-x" data-act="close" aria-label="Close">×</button></div>';
 
@@ -435,9 +443,15 @@
     const mc = myChars();
     openDlg(dHead('Join ' + esc(g.name)) + '<p class="rp-dsub">' + g.size + '-player group · ' + g.n + ' of ' + g.size + ' in it. Which character are you bringing?</p>' +
       '<ul class="rp-jlist">' + (mc.map((c) => '<li><button type="button" class="rp-jc" data-act="pickchar" data-id="' + code + '" data-v="' + c.id + '">' + classIcon(c.cls, 34) +
-        '<span class="rp-cn"><b>' + esc(c.name) + '</b><small>' + esc(c.cls) + ' · ' + c.ilvl + '</small>' + alsoIn(c.id, g) + '</span>' + roleIcon(c.role) + '</button></li>').join('') || '<li class="rp-empty">Add characters on the Rosters tab first.</li>') + '</ul>' +
-      '<div class="rp-row"><button type="button" class="rp-btn" data-act="close">Cancel</button></div>');
+        '<span class="rp-cn"><b>' + esc(c.name) + '</b><small>' + esc(c.cls) + ' · ' + c.ilvl + '</small>' + alsoIn(c.id, g) + '</span>' + roleIcon(c.role) + '</button></li>').join('')) + '</ul>' +
+      '<div class="rp-row"><button type="button" class="rp-btn" data-act="torosters">Add another character</button><button type="button" class="rp-btn" data-act="close">Not now</button></div>');
   }
+  function firstCharDialog(g, code) { // new here: one form, one button, and you're in
+    openDlg(dHead('Join ' + esc(g.name)) + '<p class="rp-dsub">Which character are you bringing?</p>' +
+      '<form class="rp-dform" data-act="firstchar" data-id="' + code + '">' + charFields('fn', 'fc', 'fi') + '<button type="submit" class="rp-btn go big">Join group</button></form>');
+    dlg.querySelector('input').focus();
+  }
+  const joinWith = (code, char, btn) => act('joingroup', { code, char }, { btn, then: (j) => { const g = G(j.res.id); setPending(''); view.tab = 'groups'; doneDlg(); setTab('groups'); focusK('lg' + g.id); toast('You joined ' + g.name + ' with ' + C(char).name + '.'); } });
   function editDialog(c) {
     openDlg(dHead('Change ' + esc(c.name)) + '<form class="rp-dform" data-act="editchar" data-id="' + c.id + '"><label>Item level<input name="ilvl" type="number" inputmode="numeric" required min="1500" max="1800" value="' + c.ilvl + '"></label>' +
       '<label>Name<input name="name" required maxlength="16" autocomplete="off" value="' + esc(c.name) + '"></label>' +
@@ -463,14 +477,14 @@
     const link = linkOf(code);
     try { navigator.clipboard.writeText(link).then(() => toast(msg || 'Invite link copied. Paste it to your friends in Discord. It works for 7 days.'), () => linkDialog(link)); } catch (e) { linkDialog(link); }
   }
-  async function openInvite(code) { // from a link, or typed on the Groups tab
+  async function openInvite(code, quiet) { // from a link, or typed on the Groups tab. quiet: only bring the invite bar back
     try {
       const g = (await ask('/api/peek?code=' + encodeURIComponent(code))).group; invited = g;
+      if (quiet) { if (g.mine || g.n >= g.size) setPending(''); render(); return; }
       if (g.mine) { setPending(''); setTab('groups'); toast('You are already in ' + g.name + '.'); return; }
       if (g.n >= g.size) { setPending(''); render(); toast(g.name + ' is full (' + g.size + ' players).'); return; }
-      if (!myChars().length) { setPending(code); setTab('rosters'); return; }
-      setPending(code); pickCharDialog(g, code); view.inviteDlg = true;
-    } catch (e) { if (e.down) { fail(e); return; } setPending(''); if (e.out) fail(e); else { render(); toast(e.message); } }
+      setPending(code); setTab('groups'); if (myChars().length) pickCharDialog(g, code); else firstCharDialog(g, code);
+    } catch (e) { if (e.down) { if (!quiet) fail(e); return; } if (e.out) { fail(e); return; } if (e.status === 404) setPending(''); render(); if (!quiet) toast(e.message); }
   }
   function showDialog(r) {
     const s = spots(r), g = r.group && G(r.group);
@@ -487,9 +501,9 @@
   function rOut() {
     return '<div class="rp-box rp-login">' + (loginMsg ? '<p class="rp-warnline" role="alert">' + esc(loginMsg) + '</p>' : '') +
       '<h2>' + (invited ? 'You\u2019re invited to ' + esc(invited.name) + '!' : pending ? 'You\u2019re invited!' : 'Plan your raids with friends') + '</h2>' +
-      (invited ? '<p>' + invited.size + '-player group, ' + invited.n + ' of ' + invited.size + ' in it. Log in to join.</p>' : '') +
+      (invited ? '<p>' + invited.size + '-player group, ' + invited.n + ' of ' + invited.size + ' in it. Log in, pick your character, done.</p>' : '') +
       '<a class="rp-btn discord" href="' + API + '/auth/login' + (pending ? '?join=' + pending : '') + '">' + DISCORD + 'Log in with Discord</a>' +
-      '<ol class="rp-steps"><li><b>Log in</b> with your Discord account.</li><li><b>Add your characters</b> on the Rosters tab.</li><li>' + (pending ? '<b>Join the group</b> with the character you pick.' : '<b>Make a group</b> and send your friends the link.') + '</li></ol>' +
+      (pending ? '' : '<ol class="rp-steps"><li><b>Log in</b> with your Discord account.</li><li><b>Add your characters</b> on the Rosters tab.</li><li><b>Make a group</b> and send your friends the link.</li></ol>') +
       '<details class="rp-priv"><summary>Privacy: what we keep</summary>' + PRIVACY + '<p>You can delete all of it yourself at any time: tap your name, then Delete my data.</p></details></div>';
   }
   const rDown = () => '<div class="rp-box rp-login"><h2>Can\u2019t reach the raid planner</h2><p>Check your internet, or try again in a minute. Nothing you saved is lost.</p><button type="button" class="rp-btn go" data-act="retry">Try again</button></div>';
@@ -535,7 +549,9 @@
         if (a === 'logout') bye(b); else askSure('Delete all your data?', 'Your characters, groups, free days and notes are deleted and you leave every raid. This can\u2019t be undone.', 'Delete everything', bye);
         return;
       }
-      case 'torosters': view.addOpen = false; setTab('rosters'); focusK('an'); return;
+      case 'openinvite': openInvite(pending); return;
+      case 'noinvite': setPending(''); render(); focusK('jc'); toast('Invite put away. Open the link again if you change your mind.'); return;
+      case 'torosters': if (dlg.open) doneDlg(); view.addOpen = false; setTab('rosters'); focusK('an'); return;
       case 'copylink': { const i = dlg.querySelector('input'); i.select(); try { navigator.clipboard.writeText(i.value).then(() => { b.textContent = 'Copied'; }, () => document.execCommand('copy')); } catch (e) { document.execCommand('copy'); } return; }
       case 'close': closeDlg(); return;
       case 'wk': {
@@ -612,7 +628,7 @@
         const old = C(cur.c);
         act('swap', { id, char: v }, { btn: b, then: () => { doneDlg('sw' + id); toast(old.name + ' swapped for ' + c.name + ' in ' + g.name + '.', () => act('swap', { id, char: old.id }, { msg: 'Undone.' })); } }); return;
       }
-      case 'pickchar': act('joingroup', { code: id, char: v }, { btn: b, then: (j) => { const g = G(j.res.id); view.inviteDlg = false; setPending(''); view.tab = 'groups'; doneDlg(); setTab('groups'); focusK('lg' + g.id); toast('You joined ' + g.name + ' with ' + C(v).name + '.'); } }); return;
+      case 'pickchar': joinWith(id, v, b); return;
       default: return;
     }
     render();
@@ -644,6 +660,10 @@
         render('addchar');
         if (pending) { openInvite(pending); return; }
         toast(first ? 'Added ' + name + '. Add more, or go to Groups to make or join one.' : 'Added ' + name + '.'); focusK('an');
+      } });
+    } else if (f.dataset.act === 'firstchar') {
+      act('addchar', { name: fd.get('name'), ilvl: Math.round(+fd.get('ilvl')), cls: fd.get('cls'), role: fd.get('role') }, { btn, then: async (j) => {
+        if (!await joinWith(f.dataset.id, j.res.id)) { closeDlg(); openInvite(f.dataset.id); } // e.g. it just filled up: the character is kept
       } });
     } else if (f.dataset.act === 'editchar') {
       const c = C(f.dataset.id); if (!c) { closeDlg(); return; }
@@ -710,8 +730,9 @@
       try { invited = (await ask('/api/peek?code=' + pending)).group; } catch (e) { if (e.status === 404) { setPending(''); loginMsg = e.message; } } render();
     }
     if (mode !== 'in') return;
-    if (!myChars().length && view.tab !== 'groups') setTab('rosters'); // first visit starts with adding characters
-    if (pending) openInvite(pending);
+    if (!myChars().length && !pending && view.tab !== 'groups') setTab('rosters'); // first visit starts with adding characters
+    if (pending) openInvite(pending, !fromLink);
+    fromLink = false;
   }
   const wake = () => { if (!document.hidden && mode !== 'loading' && mode !== 'out') refresh(); };
   ['pointerdown', 'keydown'].forEach((ev) => addEventListener(ev, () => { lastTouch = Date.now(); }, { passive: true }));
