@@ -34,10 +34,17 @@
   /* Icons: support = green cross, DPS = red sword */
   const PEOPLE_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="9" cy="8" r="3.2"/><path d="M3 19c.6-3.3 3-5 6-5s5.4 1.7 6 5"/><circle cx="17" cy="9" r="2.4"/><path d="M16.5 14c2.4.1 4 1.6 4.5 4.5"/></svg>';
   const COPY_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg>';
+  const ic = (d) => '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>';
+  const PLUS_SVG = ic('<path d="M12 5v14M5 12h14"/>').replace('2.2', '3');
+  const LINK_SVG = ic('<path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/>');
+  const NEW_SVG = ic('<path d="M20 12a8 8 0 1 1-2.4-5.7L20 8.6"/><path d="M20 3.6v5h-5"/>');
+  const LEAVE_SVG = ic('<path d="M10 4H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h4"/><path d="M15 8l4 4-4 4M19 12H10"/>');
   const NOTE_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>';
   const SUP_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 4v16M4 12h16" fill="none" stroke="currentColor" stroke-width="4.2" stroke-linecap="round"/></svg>';
   const DPS_SVG = '<svg viewBox="2.5 2.5 19 19" aria-hidden="true" focusable="false"><g transform="rotate(45 12 12)" fill="currentColor"><path d="M12 .4l2.6 3V14H9.4V3.4z"/><rect x="5.6" y="13.6" width="12.8" height="3" rx="1.5"/><rect x="10.6" y="16.4" width="2.8" height="4.4"/><circle cx="12" cy="21.4" r="2"/></g></svg>';
   const roleIcon = (role) => '<span class="rp-ri ' + role + '" title="' + (role === 'sup' ? 'Support' : 'DPS') + '">' + (role === 'sup' ? SUP_SVG : DPS_SVG) + '</span>';
+  const SEL = '<button type="button" tabindex="-1"><selectedcontent></selectedcontent></button>'; // styled dropdowns; browsers without them ignore this and show their own list
+  const opt = (v, on, icon, name, more) => '<option value="' + esc(String(v)) + '"' + (on ? ' selected' : '') + '>' + (icon || '') + '<span>' + name + '</span>' + (more ? ' <small>' + more + '</small>' : '') + '</option>';
   const classIcon = (cls, sz) => '<img class="rp-ci" src="' + IMG + 'class-' + slug(cls) + '.webp" width="' + (sz || 24) + '" height="' + (sz || 24) + '" alt="" loading="lazy" decoding="async">';
 
   /* ---------- Dates (weeks run Wednesday to Tuesday, like the weekly reset) ---------- */
@@ -108,7 +115,9 @@
   const raidTeam = (r) => ({ id: r.id, raid: r, slots: (r.seats || Array.from({ length: RAID[r.raid].s }, (_, i) => r.who[i] || null)).map((x) => { const c = x && C(x); return c ? { p: c.pid, c: c.id } : null; }) });
   const T = (id) => { const g = G(id), r = !g && S.raids.find((x) => x.id === id); return g || (r ? raidTeam(r) : null); };
   const canTick = (r) => r.by === S.me || iAmIn(r) || inG(r.group && G(r.group), S.me); // creator, anyone in it, or anyone in its group
-  const gLine = (g, r) => '<span class="rp-gline' + (g ? '' : ' any') + '">' + PEOPLE_SVG + (g ? esc(g.name) : r && r.away ? 'Another group' : 'Open to friends') + '</span>' + (r && r.rep ? '<span class="rp-repeat"><i aria-hidden="true">\u21bb</i> Every week</span>' : '');
+  const GCOL = ['#a58af0', '#3fb8c4', '#e982b8', '#6f9ff0', '#c7a27c', '#9fb0c4']; // one colour per group (green, red and gold already mean free, not free and you)
+  const gCol = (g) => g ? ' style="--g:' + GCOL[Math.max(0, myGroups().indexOf(g)) % GCOL.length] + '"' : '';
+  const gLine = (g, r) => '<span class="rp-gline' + (g ? '' : ' any') + '"' + gCol(g) + '>' + PEOPLE_SVG + (g ? esc(g.name) : r && r.away ? 'Another group' : 'Open to friends') + '</span>' + (r && r.rep ? '<span class="rp-repeat"><i aria-hidden="true">\u21bb</i> Every week</span>' : '');
   const iAmIn = (r) => r.who.some((id) => { const c = C(id); return c && c.pid === S.me; });
   const plural = (n, a, b) => n + ' ' + (n === 1 ? a : (b || a + 's'));
 
@@ -195,6 +204,7 @@
   document.addEventListener('pointerdown', (e) => { if (!info.hidden && !e.target.closest('.rp-info, .rp-infobox')) showInfo(false); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !info.hidden) showInfo(false); });
   function renderHead() {
+    root.classList.toggle('rp-in', mode === 'in');
     if (mode !== 'in') showInfo(false);
     acct.innerHTML = mode === 'in' ? '<button type="button" class="rp-info" data-act="info" data-k="info" aria-expanded="' + !info.hidden + '" aria-controls="rp-infobox" aria-label="How it works"><span aria-hidden="true">i</span></button><button type="button" class="rp-acct rp-frtop" data-act="friends" data-k="friends">' + PEOPLE_SVG + '<span>Friends</span><small>' + friends().length + '</small></button><button type="button" class="rp-acct" data-act="account" data-k="acct" aria-label="Your account: ' + esc(me().name) + '">' + dot(me()) + '<span>' + esc(me().name) + '</span><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>' : '';
     if (mode !== 'in') { head.innerHTML = ''; return; }
@@ -226,7 +236,7 @@
   }
   function freeLine(i) { // how many of YOUR characters are already booked that day
     const n = raidsOf(view.wk).filter((r) => r.day === i && live(r)).reduce((t, r) => t + r.who.filter((id) => { const c = C(id); return c && c.pid === S.me; }).length, 0);
-    return '<p class="rp-freeline' + (n ? ' all' : '') + '" title="How many of your characters are booked into raids this day">Your characters: ' + n + '<span class="rp-vh"> booked</span></p>';
+    return '<p class="rp-freeline' + (n ? ' all' : ' none') + '" title="How many of your characters are booked into raids this day">Your characters: ' + n + '<span class="rp-vh"> booked</span></p>';
   }
 
   /* ---------- Week: overview only ---------- */
@@ -238,7 +248,7 @@
         const g = r.group && G(r.group), s = spots(r);
         const st = r.st === 'done' ? '<span class="rp-st-done">\u2713 Done</span>' : r.st === 'cancelled' ? '<span class="rp-st-cx">Cancelled</span>' :
           s.n === s.size ? '<span class="rp-full">Full</span>' : '<span class="rp-left' + (s.size - s.n < 3 ? ' few' : '') + '">' + openText(s) + '</span>';
-        return '<button type="button" class="rp-raid' + (iAmIn(r) && live(r) ? ' mine' : '') + (r.st ? ' ' + r.st : '') + '" data-act="show" data-id="' + r.id + '" data-k="sh' + r.id + '">' +
+        return '<button type="button" class="rp-raid' + (iAmIn(r) && live(r) ? ' mine' : '') + (r.st ? ' ' + r.st : '') + (g ? ' hasg' : '') + '"' + gCol(g) + ' data-act="show" data-id="' + r.id + '" data-k="sh' + r.id + '">' +
           '<span class="rp-time">' + r.time + '</span><span class="rp-rname">' + raidTitle(r) + '</span>' + gLine(g, r) +
           '<span class="rp-rfoot">' + st + (iAmIn(r) && live(r) ? '<span class="rp-youin">You\u2019re in</span>' : '') + '</span></button>';
       }).join('') : '<p class="rp-empty">No raids</p>');
@@ -265,11 +275,11 @@
           const cx = canTick(r) && !r.st ? '<button type="button" class="rp-cx" data-act="cancel" data-id="' + r.id + '" data-k="cx' + r.id + '" aria-label="Cancel this raid" title="Cancel raid">\u2715<span class="rp-cxl">Cancel</span></button>'
             : canTick(r) && r.st === 'cancelled' ? '<button type="button" class="rp-link" data-act="uncancel" data-id="' + r.id + '" data-k="ux' + r.id + '">Bring back</button>' : '';
           if (r.st) { // closed: done or cancelled
-            return '<article class="rp-card2 closed ' + r.st + '">' + head +
+            return '<article class="rp-card2 closed ' + r.st + (g ? ' hasg' : '') + '"' + gCol(g) + '>' + head +
               '<p class="rp-closed">' + (r.st === 'done' ? '<span class="rp-st-done">\u2713 Completed</span> · ' + plural(s.n, 'player') : '<span class="rp-st-cx">Cancelled</span>') + '</p>' +
               '<div class="rp-cardfoot">' + tick + cx + '</div></article>';
           }
-          return '<article class="rp-card2' + (mine ? ' mine' : '') + '">' + head +
+          return '<article class="rp-card2' + (mine ? ' mine' : '') + (g ? ' hasg' : '') + '"' + gCol(g) + '>' + head +
             '<ul class="rp-who">' + list.map((c) => '<li>' + roleIcon(c.role) + '<span class="rp-wn">' + esc(c.name) + '</span>' + dot(P(c.pid)) + '</li>').join('') +
             (s.size - s.n ? '<li class="rp-open' + (s.size - s.n < 3 ? ' few' : '') + '">' + openText(s) + '</li>' : '') + '</ul>' +
             (past ? '' : '<div class="rp-cardbtns">' + (mine ? '<button type="button" class="rp-btn" data-act="leave" data-id="' + r.id + '" data-k="lv' + r.id + '">I can\u2019t make it</button>' :
@@ -357,7 +367,7 @@
   }
   const charFields = (n, c1, i) =>
       '<label>Name<input name="name" required maxlength="16" autocomplete="off" placeholder="Character name" data-k="' + n + '"></label>' +
-      '<label>Class<select name="cls" required data-k="' + c1 + '"><option value="">Choose your class</option>' + CLASSES.map((c) => '<option>' + c + '</option>').join('') + '</select></label>' +
+      '<label>Class<select name="cls" required data-k="' + c1 + '">' + SEL + '<option value="">Choose your class</option>' + CLASSES.map((c) => opt(c, false, classIcon(c), c)).join('') + '</select></label>' +
       '<label>Item level<input name="ilvl" type="number" inputmode="numeric" required min="1500" max="1800" value="1720" data-k="' + i + '"></label>' +
       '<fieldset class="rp-rolepick"><legend>Role</legend>' +
       '<label class="sup"><input type="radio" name="role" value="sup">' + roleIcon('sup') + 'Support</label>' +
@@ -368,9 +378,10 @@
     h += '<p class="rp-help"><b>All your characters.</b> Add each one once, then you can bring it to any group or raid. Tap a raid when that character has done it this week. Raids marked <b>Done</b> on the Raid planner are ticked for you. The star marks your main.</p><section class="rp-box"><h2 class="rp-h">Your characters</h2>';
     h += mine.length ? '<ul class="rp-chars">' + mine.map((c) => charRow(c, true)).join('') + '</ul>' : '<p class="rp-empty">No characters yet. Add your first one below.</p>';
     if (mine.length && !myGroups().length && !pending) h += '<div class="rp-next"><button type="button" class="rp-btn go big" data-act="nextgroup" data-k="next">Next: make a group</button><p>Then send your friends the link so they can join.</p></div>'; // gone as soon as you are in a group
-    h += '<form class="rp-addform" data-act="addchar"><h3>Add a character</h3>' +
+    if (mine.length && !view.addChar) h += '<button type="button" class="rp-btn go big rp-openadd" data-act="openadd" data-k="openadd">' + PLUS_SVG + 'Add character</button></section>';
+    else h += '<form class="rp-addform" data-act="addchar"><div class="rp-addhead"><h3>Add a character</h3>' + (mine.length ? '<button type="button" class="rp-x" data-act="closeadd" data-k="closeadd" aria-label="Cancel adding a character" title="Cancel">\u00d7</button>' : '') + '</div>' +
       charFields('an', 'ac', 'ai') +
-      '<button type="submit" class="rp-btn go">Add character</button></form></section>';
+      '<button type="submit" class="rp-btn go">' + PLUS_SVG + 'Add character</button></form></section>';
     const others = S.players.filter((p) => p.id !== S.me && shareGroup(p.id));
     h += '<h2 class="rp-h">People in your groups</h2>' + (others.length ? '' : '<p class="rp-empty">Join a group to see other people\u2019s characters here.</p>') + '<div class="rp-others">' + others.map((p) => {
       const cs = S.chars.filter((c) => c.pid === p.id).sort(byMain);
@@ -456,29 +467,29 @@
     const card = (g) => {
       const size = gSize(g), n = gMembers(g).length, full = n >= size;
       const sup = gMembers(g).filter((m) => { const c = C(m.c); return c && c.role === 'sup'; }).length;
-      return '<section class="rp-box group" aria-label="' + esc(g.name) + '"><h3><span class="rp-gname">' + esc(g.name) + '</span>' +
+      return '<section class="rp-box group"' + gCol(g) + ' aria-label="' + esc(g.name) + '"><h3><span class="rp-gname">' + esc(g.name) + '</span>' +
         '<button type="button" class="rp-mv" data-act="rename" data-id="' + g.id + '" data-k="rn' + g.id + '" aria-label="Rename ' + esc(g.name) + '" title="Rename group">\u270e</button></h3>' +
         '<p class="rp-gcount2"><b>' + n + ' of ' + size + '</b> ' + (full ? '· Full' : '· ' + plural(size - n, 'spot') + ' open') +
         ' <span class="rp-cnt sup">' + roleIcon('sup') + sup + '/' + size / 4 + '<span class="rp-vh"> supports</span></span><span class="rp-cnt dps">' + roleIcon('dps') + (n - sup) + '/' + (size - size / 4) + '<span class="rp-vh"> DPS</span></span></p>' +
         parties(g) +
         '<button type="button" class="rp-dcbtn' + (g.discord ? ' on' : '') + '" data-act="discord" data-id="' + g.id + '" data-k="dc' + g.id + '">' + DISCORD + '<span>Discord reminders</span><b>' + (g.discord ? 'On' : 'Off') + '</b></button>' +
-        '<div class="rp-cardbtns">' + (full ? '' : '<button type="button" class="rp-btn invite" data-act="invite" data-id="' + g.id + '" data-k="iv' + g.id + '">Copy invite link</button>') +
-        (full ? '' : '<button type="button" class="rp-link" data-act="newlink" data-id="' + g.id + '" data-k="nl' + g.id + '" title="Makes a new invite link. The old one stops working.">New link</button>') +
-        '<button type="button" class="rp-link" data-act="leavegroup" data-id="' + g.id + '" data-k="lg' + g.id + '">Leave group</button></div></section>';
+        '<div class="rp-cardbtns rp-gbtns">' + (full ? '' : '<button type="button" class="rp-btn invite" data-act="invite" data-id="' + g.id + '" data-k="iv' + g.id + '">' + LINK_SVG + 'Copy invite link</button>') +
+        (full ? '' : '<button type="button" class="rp-link" data-act="newlink" data-id="' + g.id + '" data-k="nl' + g.id + '" title="Makes a new invite link. The old one stops working.">' + NEW_SVG + 'New link</button>') +
+        '<button type="button" class="rp-link leave" data-act="leavegroup" data-id="' + g.id + '" data-k="lg' + g.id + '">' + LEAVE_SVG + 'Leave group</button></div></section>';
     };
     const col = (size) => {
       const gs = mine.filter((g) => gSize(g) === size);
       return '<section class="rp-gcol" aria-labelledby="rp-gc' + size + '"><h2 class="rp-h" id="rp-gc' + size + '">' + size + '-player groups <small>' + gs.length + '</small></h2>' +
         (gs.length ? gs.map(card).join('') : '<p class="rp-empty">No ' + size + '-player groups yet.</p>') + '</section>';
     };
-    let h = '<p class="rp-help"><b>The teams you raid with.</b> Make a group of 4 or 8 and send your friends the invite link. Drag people to change their spot.</p><div class="rp-gtop">' + (view.addOpen ? '' : '<button type="button" class="rp-btn go big" data-act="opengroup" data-k="og">+ Make a group</button>') +
+    let h = '<p class="rp-help"><b>The teams you raid with.</b> Make a group of 4 or 8 and send your friends the invite link. Drag people to change their spot.</p><div class="rp-gtop">' + (view.addOpen ? '' : '<button type="button" class="rp-btn go big" data-act="opengroup" data-k="og">' + PLUS_SVG + 'Make a group</button>') +
       '<form class="rp-joinbar" data-act="joincode"><label for="rp-jc">Got an invite?</label><input id="rp-jc" name="code" required maxlength="80" autocomplete="off" placeholder="Paste link or code" data-k="jc"><button type="submit" class="rp-btn">Join</button></form></div>' +
       '<p class="rp-hint2">You can put a different character in each group. Invite links work for 7 days.</p>';
     const mc = myChars();
     if (view.addOpen && !mc.length) h += '<div class="rp-box rp-hello"><h2 class="rp-h">First, add a character</h2><p>A group is made of characters, so you need at least one.</p><div class="rp-row"><button type="button" class="rp-btn go" data-act="torosters">Go to Rosters</button><button type="button" class="rp-btn" data-act="closegroup">Cancel</button></div></div>';
     else if (view.addOpen) {
       h += '<form class="rp-box rp-newgroup" data-act="newgroup"><h3>Make a group</h3><div class="rp-ngrid"><label>Group name<input name="gname" required maxlength="24" placeholder="e.g. Thursday static" data-k="gn"></label>' +
-        '<label>Your character<select name="char">' + mc.map((c) => '<option value="' + c.id + '">' + esc(c.name) + ' · ' + esc(c.cls) + ' · ' + (c.role === 'sup' ? 'Support' : 'DPS') + '</option>').join('') + '</select></label></div>' +
+        '<label>Your character<select name="char">' + SEL + mc.map((c) => opt(c.id, false, classIcon(c.cls), esc(c.name), '\u00b7 ' + esc(c.cls) + ' \u00b7 ' + (c.role === 'sup' ? 'Support' : 'DPS'))).join('') + '</select></label></div>' +
         '<fieldset><legend>How many players?</legend><div class="rp-seg rp-sizepick"><label><input type="radio" name="size" value="4"><span>4 players<small>Serca, Cathedral, Vestige</small></span></label><label><input type="radio" name="size" value="8" checked><span>8 players<small>Kazeros, Belgardin and more</small></span></label></div></fieldset>' +
         '<div class="rp-row"><button type="submit" class="rp-btn go">Make group</button><button type="button" class="rp-btn" data-act="closegroup">Cancel</button></div></form>';
     }
@@ -562,8 +573,8 @@
     const d = planDraft, R = RAID[d.raid];
     if (!R.d[d.diff]) d.diff = Object.keys(R.d)[0];
     openDlg(dHead('Plan a raid') + '<form class="rp-dform" data-act="doplan">' +
-      '<label>Which group<select name="group" data-dl="group">' + myGroups().map((g) => '<option value="' + g.id + '"' + (g.id === d.group ? ' selected' : '') + '>' + esc(g.name) + '</option>').join('') + '<option value="">Anyone in my groups</option></select></label>' +
-      '<label>Raid<select name="raid" data-dl="raid">' + RAIDS.map((r) => '<option value="' + r.k + '"' + (r.k === d.raid ? ' selected' : '') + '>' + r.n + ' (' + r.s + ' players) \u00b7 ' + (needN(r.k) ? needN(r.k) + ' still need it' : 'nobody needs it') + '</option>').join('') + '</select></label>' +
+      '<label>Which group<select name="group" data-dl="group">' + SEL + myGroups().map((g) => opt(g.id, g.id === d.group, '<i class="rp-gd"' + gCol(g) + '></i>', esc(g.name))).join('') + opt('', false, '<i class="rp-gd any"></i>', 'Anyone in my groups') + '</select></label>' +
+      '<label>Raid<select name="raid" data-dl="raid">' + SEL + RAIDS.map((r) => opt(r.k, r.k === d.raid, '', r.n, '(' + r.s + ' players) \u00b7 ' + (needN(r.k) ? needN(r.k) + ' still need it' : 'nobody needs it'))).join('') + '</select></label>' +
       '<fieldset><legend>Difficulty</legend><div class="rp-seg">' + Object.keys(R.d).map((k) => '<label><input type="radio" name="diff" value="' + k + '"' + (k === d.diff ? ' checked' : '') + ' data-dl="diff"><span>' + k + '<small>' + R.d[k] + '+</small></span></label>').join('') + '</div></fieldset>' +
       '<fieldset class="rp-dayset"><legend>Day</legend>' + dayPick() + '</fieldset>' +
       '<label>Start time <span class="rp-hint">(server time)</span><input type="time" name="time" value="' + d.time + '" step="900" required data-dl="time"></label>' +
@@ -660,7 +671,7 @@
   const joinWith = (code, char, btn) => act('joingroup', { code, char }, { btn, then: (j) => { const g = G(j.res.id); setPending(''); view.tab = 'groups'; doneDlg(); setTab('groups'); focusK('lg' + g.id); toast('You joined ' + g.name + ' with ' + C(char).name + '.'); } });
   /* Friends: the list (button at the top right), put one straight into a group */
   const openFr = new Set(), friends = () => S.players.filter((p) => isFriend(p.id)).sort((a, b) => a.name.localeCompare(b.name)); // openFr = friends whose full roster is open
-  const inGroups = (cid) => { const l = myGroups().filter((g) => g.slots.some((m) => m && m.c === cid)); return l.length ? '<span class="rp-ingr"><span class="rp-vh">Groups: </span>' + l.map((g) => '<em>' + PEOPLE_SVG + esc(g.name) + '</em>').join('') + '</span>' : ''; }; // only groups I am in too
+  const inGroups = (cid) => { const l = myGroups().filter((g) => g.slots.some((m) => m && m.c === cid)); return l.length ? '<span class="rp-ingr"><span class="rp-vh">Groups: </span>' + l.map((g) => '<em' + gCol(g) + '>' + PEOPLE_SVG + esc(g.name) + '</em>').join('') + '</span>' : ''; }; // only groups I am in too
   function friendsDialog() {
     openDlg(dHead('Your friends') + '<p class="rp-dsub">Everyone you are in a group with is added here by itself. Tap a friend to see all their characters.</p><div class="rp-others"></div>');
     drawFriends(); dlg.querySelector('.rp-x').focus(); dlg.scrollTop = 0;
@@ -690,7 +701,7 @@
   function editDialog(c) {
     openDlg(dHead('Change ' + esc(c.name)) + '<form class="rp-dform" data-act="editchar" data-id="' + c.id + '"><label>Item level<input name="ilvl" type="number" inputmode="numeric" required min="1500" max="1800" value="' + c.ilvl + '"></label>' +
       '<label>Name<input name="name" required maxlength="16" autocomplete="off" value="' + esc(c.name) + '"></label>' +
-      '<label>Class<select name="cls">' + CLASSES.map((x) => '<option' + (x === c.cls ? ' selected' : '') + '>' + x + '</option>').join('') + '</select></label>' +
+      '<label>Class<select name="cls">' + SEL + CLASSES.map((x) => opt(x, x === c.cls, classIcon(x), x)).join('') + '</select></label>' +
       '<div class="rp-row"><button type="submit" class="rp-btn go">Save</button><button type="button" class="rp-btn" data-act="close">Cancel</button></div></form>');
     const i = dlg.querySelector('input'); i.focus(); i.select();
   }
@@ -734,7 +745,7 @@
     const box = (k, t) => '<label class="rp-keep"><input type="checkbox" name="' + k + '"' + (!on || on[k] ? ' checked' : '') + '><span><b>' + t + '</b></span></label>';
     openDlg(dHead('Discord reminders') + '<p class="rp-dsub">Posts in a channel of your own Discord server, for <b>' + esc(g.name) + '</b>. Only one person has to set it up.</p><form class="rp-dform" data-act="savediscord" data-id="' + g.id + '">' +
       (on ? '' : '<ol class="rp-steps"><li>In Discord, open <b>Edit Channel</b>, then <b>Integrations</b>, then <b>Webhooks</b>.</li><li>Tap <b>New Webhook</b>, then <b>Copy Webhook URL</b>.</li><li>Paste it here.</li></ol><label>Channel link<input name="hook" type="password" required maxlength="250" autocomplete="off" spellcheck="false" placeholder="https://discord.com/api/webhooks/..."></label>') +
-      '<label>Your Lost Ark server<select name="tz">' + ZONES.map(([k, t, z]) => '<option value="' + k + '"' + (on && on.tz === k ? ' selected' : '') + '>' + t + ' (now ' + clock(z) + ')</option>').join('') + '</select></label>' +
+      '<label>Your Lost Ark server<select name="tz">' + SEL + ZONES.map(([k, t, z]) => '<option value="' + k + '"' + (on && on.tz === k ? ' selected' : '') + '>' + t + ' (now ' + clock(z) + ')</option>').join('') + '</select></label>' +
       '<fieldset class="rp-dcopts"><legend>When should it post?</legend>' + box('new', 'When a raid is planned') + box('soon', '30 minutes before it starts') + '</fieldset>' +
       '<div class="rp-dcprev"><p>What your friends see</p>' + dcMsg(n + ' Hard', ['Sunday, 20:00 server time', esc(g.name) + ' \u00b7 ' + (size - 1) + ' of ' + size + ' going', 'Still open: 1 DPS']) + dcMsg(n + ' Hard starts in 30 minutes', [esc(g.name) + ' \u00b7 ' + (size - 1) + ' of ' + size + ' going', 'Still open: 1 DPS']) + '</div>' +
       '<div class="rp-row"><button type="submit" class="rp-btn go">' + (on ? 'Save' : 'Turn on') + '</button>' + (on ? '<button type="button" class="rp-btn" data-act="discordoff" data-id="' + g.id + '">Turn off</button>' : '') + '<button type="button" class="rp-btn" data-act="close">Cancel</button></div></form>');
@@ -819,7 +830,7 @@
       case 'doaddfriend': { const g = G(id), c = C(v); if (!g || !c || !P(c.pid)) { closeDlg(); return; } const n = P(c.pid).name; act('addfriend', { id, char: v, pos: +b.dataset.pos }, { btn: b, then: () => { doneDlg('gr' + id + v); toast(n + ' is now in ' + g.name + ' with ' + c.name + '.', () => act('kick', { id, user: c.pid }, { msg: 'Undone.' })); } }); return; }
       case 'unfriend': { const n = P(id).name; askSure('Remove ' + n + '?', 'You disappear from each other\u2019s friends list. You become friends again if you join a group together.', 'Remove friend', (btn) => act('unfriend', { id }, { btn, then: () => { openFr.delete(id); doneDlg('friends'); friendsDialog(); toast(n + ' was removed from your friends.'); } })); return; }
       case 'noinvite': setPending(''); render(); focusK('jc'); toast('Invite put away. Open the link again if you change your mind.'); return;
-      case 'torosters': if (dlg.open) doneDlg(); view.addOpen = false; setTab('rosters'); focusK('an'); return;
+      case 'torosters': if (dlg.open) doneDlg(); view.addOpen = false; view.addChar = true; setTab('rosters'); focusK('an'); return;
       case 'copylink': { const i = dlg.querySelector('input'); i.select(); try { navigator.clipboard.writeText(i.value).then(() => { b.textContent = 'Copied'; }, () => document.execCommand('copy')); } catch (e) { document.execCommand('copy'); } return; }
       case 'close': closeDlg(); return;
       case 'wk': {
@@ -879,6 +890,8 @@
         act('main', { id: nv }, { now: put(nv), msg: nv ? c.name + ' is now your main.' : c.name + ' is no longer your main.', undo: () => act('main', { id: old }, { now: put(old), msg: 'Undone.' }) }); return;
       }
       case 'role': { const c = C(id), role = c.role === 'sup' ? 'dps' : 'sup'; act('editchar', { ...c, role }, { now: () => { C(id).role = role; } }); return; }
+      case 'openadd': view.addChar = true; render(); focusK('an'); return;
+      case 'closeadd': view.addChar = false; render('addchar'); focusK('openadd'); return;
       case 'editchar': editDialog(C(id)); return;
       case 'pickraids': pickDialog(C(id)); return;
       case 'mark': {
@@ -950,9 +963,9 @@
       if (!name || !(il >= 1500 && il <= 1800)) { toast('Type a name and an item level between 1500 and 1800.'); return; }
       const first = !myChars().length;
       act('addchar', { name, ilvl: il, cls: fd.get('cls'), role: fd.get('role') }, { btn, then: () => {
-        render('addchar');
+        view.addChar = false; render('addchar');
         if (pending) { openInvite(pending); return; }
-        toast(first ? 'Added ' + name + '. Add more, or make a group.' : 'Added ' + name + '.'); focusK('an');
+        toast(first ? 'Added ' + name + '. Add more, or make a group.' : 'Added ' + name + '.'); focusK('openadd');
       } });
     } else if (f.dataset.act === 'firstchar') {
       act('addchar', { name: fd.get('name'), ilvl: Math.round(+fd.get('ilvl')), cls: fd.get('cls'), role: fd.get('role') }, { btn, then: async (j) => {
