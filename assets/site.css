@@ -2099,6 +2099,9 @@
     header .site-search { position: static; flex-shrink: 0; margin-left: auto; }
   }
 
+  /* Raids: its own button at the end of the menu */
+  nav.tabs a#tab-raids{display:inline-flex;align-items:center;gap:.4em;margin-left:.35rem;padding-left:.9rem;position:relative}nav.tabs a#tab-raids::before{content:"";position:absolute;left:0;top:22%;bottom:22%;width:1px;background:var(--line)}nav.tabs a#tab-raids .nav-ico{flex:none}@media (min-width:641px){header nav.tabs a{white-space:nowrap}}@media (min-width:641px) and (max-width:1229px){header nav.tabs a{padding-left:.7rem;padding-right:.7rem}}@media (min-width:1230px) and (max-width:1439px){header nav.tabs a{padding-left:.55rem;padding-right:.55rem}header nav.tabs a#tab-raids{padding-left:.8rem;margin-left:.2rem}}@media (min-width:1230px) and (max-width:1365px){header nav.tabs a{padding-left:.4rem;padding-right:.4rem}}
+
 
 #accessories .acc-intro{display:flex;flex-direction:column;gap:var(--sp-8);margin:0 0 var(--sp-15)}
 #accessories .acc-intro .note-line{margin:0}

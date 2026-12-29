@@ -38,7 +38,7 @@
     if (any) { apply(c, Object.assign({}, defaults[c], fromUrl)); store.set(key(c), JSON.stringify(read(c))); }
     else { const raw = store.get(key(c)); if (raw) { try { const st = JSON.parse(raw); if (st && typeof st === 'object') apply(c, st); } catch (e) {} } }
   });
-  if (location.search) { try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) {} }
+  if (location.search && Object.keys(CALCS).length) { try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) {} }
   const status = (c, msg) => { const el = document.querySelector('[data-calc-copy="' + c + '"]').parentNode.querySelector('.calc-status'); el.textContent = msg; clearTimeout(el._t); el._t = setTimeout(() => { el.textContent = ''; }, 2500); };
   Object.keys(CALCS).forEach((c) => {
     const sec = document.getElementById(CALCS[c].tab);

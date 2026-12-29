@@ -1,0 +1,721 @@
+/* Raid Planner (loapowerguide.com/raid-planner/): Week, Raid planner, Availability, Rosters, Groups.
+   Plain JS, no framework. Everything is stored by the server in raid-planner/worker.js (Cloudflare Worker + D1), login is Discord.
+   Taps show straight away and are then sent to the server; the server checks everything again. */
+(function () {
+  'use strict';
+  const root = document.getElementById('raids');
+  if (!root) return;
+  const IMG = root.dataset.img || '/img/';
+  const API = root.dataset.api;
+
+  /* ---------- Game data ---------- */
+  const SUPPORT_CLASSES = ['Artist', 'Bard', 'Paladin', 'Valkyrie'];
+  const CLASSES = ['Aeromancer', 'Arcanist', 'Artillerist', 'Artist', 'Bard', 'Berserker', 'Breaker', 'Deadeye', 'Deathblade', 'Destroyer',
+    'Dimensionalist', 'Glaivier', 'Guardian Knight', 'Gunlancer', 'Gunslinger', 'Machinist', 'Paladin', 'Reaper', 'Scrapper', 'Shadowhunter',
+    'Sharpshooter', 'Slayer', 'Sorceress', 'Souleater', 'Soulfist', 'Striker', 'Summoner', 'Valkyrie', 'Wardancer', 'Wildsoul'];
+  const slug = (c) => c.toLowerCase().replace(/ /g, '-');
+  // Raid list and item levels from Tibor's raid catalogue (17 Dec 2026).
+  const RAIDS = [
+    { k: 'aegir', n: 'Act 1 Aegir', s: 8, d: { Normal: 1660, Hard: 1680 } },
+    { k: 'brel', n: 'Act 2 Brel', s: 8, d: { Normal: 1670, Hard: 1690 } },
+    { k: 'mordum', n: 'Act 3 Mordum', s: 8, d: { Normal: 1680, Hard: 1700 } },
+    { k: 'echidna', n: 'Act 4 Echidna', s: 8, d: { Normal: 1700, Hard: 1720 } },
+    { k: 'kazeros', n: 'Kazeros', s: 8, d: { Normal: 1710, Hard: 1730, Extreme: 1730, 'Extreme Hard': 1770 } },
+    { k: 'serca', n: 'Serca', s: 4, d: { Normal: 1710, Hard: 1730, Nightmare: 1740 } },
+    { k: 'cathedral', n: 'Cathedral', s: 4, d: { Normal: 1700, Hard: 1720, Nightmare: 1750 } },
+    { k: 'belgardin', n: 'Belgardin', s: 8, d: { Normal: 1750, Hard: 1770, Nightmare: 1780 } },
+    { k: 'vestige', n: 'Vestige', s: 4, d: { Normal: 1730, Hard: 1770 } }
+  ];
+  const RAID = Object.fromEntries(RAIDS.map((r) => [r.k, r]));
+  const DAYS = ['Wed', 'Thu', 'Fri', 'Sat', 'Sun', 'Mon', 'Tue'];
+  const DAYS_LONG = ['Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday', 'Monday', 'Tuesday'];
+  const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+  /* Icons: support = green cross, DPS = red sword */
+  const PEOPLE_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="9" cy="8" r="3.2"/><path d="M3 19c.6-3.3 3-5 6-5s5.4 1.7 6 5"/><circle cx="17" cy="9" r="2.4"/><path d="M16.5 14c2.4.1 4 1.6 4.5 4.5"/></svg>';
+  const COPY_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg>';
+  const NOTE_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>';
+  const SUP_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 4v16M4 12h16" fill="none" stroke="currentColor" stroke-width="4.2" stroke-linecap="round"/></svg>';
+  const DPS_SVG = '<svg viewBox="2.5 2.5 19 19" aria-hidden="true" focusable="false"><g transform="rotate(45 12 12)" fill="currentColor"><path d="M12 .4l2.6 3V14H9.4V3.4z"/><rect x="5.6" y="13.6" width="12.8" height="3" rx="1.5"/><rect x="10.6" y="16.4" width="2.8" height="4.4"/><circle cx="12" cy="21.4" r="2"/></g></svg>';
+  const roleIcon = (role) => '<span class="rp-ri ' + role + '" title="' + (role === 'sup' ? 'Support' : 'DPS') + '">' + (role === 'sup' ? SUP_SVG : DPS_SVG) + '</span>';
+  const classIcon = (cls, sz) => '<img class="rp-ci" src="' + IMG + 'class-' + slug(cls) + '.webp" width="' + (sz || 24) + '" height="' + (sz || 24) + '" alt="" loading="lazy" decoding="async">';
+
+  /* ---------- Dates (weeks run Wednesday to Tuesday, like the weekly reset) ---------- */
+  const DAY_MS = 864e5;
+  const ymd = (d) => d.toISOString().slice(0, 10);
+  const parse = (s) => new Date(s + 'T00:00:00Z');
+  const localDay = () => { const n = new Date(); return new Date(Date.UTC(n.getFullYear(), n.getMonth(), n.getDate())); };
+  function weekOf(d) { return ymd(new Date(d - ((d.getUTCDay() - 3 + 7) % 7) * DAY_MS)); }
+  const addWeeks = (wk, n) => ymd(new Date(parse(wk).getTime() + n * 7 * DAY_MS));
+  const dayDate = (wk, i) => new Date(parse(wk).getTime() + i * DAY_MS);
+  const fmtDay = (d) => d.getUTCDate() + ' ' + MONTHS[d.getUTCMonth()];
+  const weekLabel = (wk) => fmtDay(dayDate(wk, 0)) + ' – ' + fmtDay(dayDate(wk, 6));
+  const todayIdx = (wk) => { const t = ymd(localDay()); for (let i = 0; i < 7; i++) if (ymd(dayDate(wk, i)) === t) return i; return -1; };
+  function startWeek() { return weekOf(localDay()); }
+  const WK_BACK = 2, WK_AHEAD = 4;
+  const wkOffset = (wk) => Math.round((parse(wk) - parse(startWeek())) / (7 * DAY_MS));
+
+  /* ---------- State: a copy of what the server says this person may see ---------- */
+  let S = null, mode = 'loading', loginMsg = '', invited = null; // mode: loading | out | down | in
+  const TABS = [['week', 'Week'], ['planner', 'Raid planner'], ['availability', 'Availability'], ['rosters', 'Rosters'], ['groups', 'Groups']];
+  const view = { tab: 'week', wk: startWeek(), addOpen: false };
+  const h0 = location.hash.slice(1);
+  if (TABS.some((t) => t[0] === h0)) view.tab = h0;
+  // An invite link is /raid-planner/?join=CODE. Keep it through login and the first character, and tidy the address.
+  const store = { get: () => { try { return sessionStorage.getItem('rp-join') || ''; } catch (e) { return ''; } }, set: (v) => { try { if (v) sessionStorage.setItem('rp-join', v); else sessionStorage.removeItem('rp-join'); } catch (e) { /* private mode */ } } };
+  let pending = store.get();
+  const setPending = (c) => { pending = c; if (!c) invited = null; store.set(c); };
+  (function () {
+    const q = new URLSearchParams(location.search), j = (q.get('join') || '').toUpperCase(), l = q.get('login');
+    if (/^[A-Z0-9]{8}$/.test(j)) setPending(j);
+    if (l) loginMsg = l === 'cancelled' ? 'You cancelled the Discord login. No problem, try again when you like.' : 'The Discord login didn\u2019t work. Please try again.';
+    if (j || l) try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) { /* keep the address */ }
+  })();
+
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+  const P = (id) => S.players.find((p) => p.id === id);
+  const C = (id) => S.chars.find((c) => c.id === id);
+  const G = (id) => S.groups.find((g) => g.id === id);
+  const me = () => P(S.me);
+  const byMain = (a, b) => (P(b.pid) && P(b.pid).main === b.id) - (P(a.pid) && P(a.pid).main === a.id) || b.ilvl - a.ilvl;
+  const myChars = () => S.chars.filter((c) => c.pid === S.me).sort(byMain);
+  const dot = (p) => '<i class="rp-pd" style="--c:' + p.color + '" aria-hidden="true">' + esc(p.name.slice(0, 1)) + '</i>';
+  const raidsOf = (wk) => S.raids.filter((r) => r.wk === wk).sort((a, b) => a.day - b.day || a.time.localeCompare(b.time));
+  const noteOf = (wk, pid, i) => (((S.notes[wk] || {})[pid]) || [])[i] || '';
+  const gMembers = (g) => g.slots.filter(Boolean);
+  const inG = (g, pid) => !!g && g.slots.some((m) => m && m.p === pid);
+  const myGroups = () => S.groups.filter((g) => inG(g, S.me));
+  const shareGroup = (pid) => pid === S.me || S.groups.some((g) => inG(g, S.me) && inG(g, pid));
+  const gSize = (g) => g.size || 8;
+  const freeOf = (wk, pid) => ((S.free[wk] || {})[pid]) || [null, null, null, null, null, null, null];
+  const spots = (r) => {
+    const size = RAID[r.raid].s, cs = r.who.map(C).filter(Boolean);
+    const sup = cs.filter((c) => c.role === 'sup').length;
+    return { size, n: cs.length, sup, supMax: size / 4, dps: cs.length - sup, dpsMax: size - size / 4 };
+  };
+  const live = (r) => r.st !== 'cancelled';
+  const isPastWk = (wk) => wkOffset(wk) < 0;
+  const canTick = (r) => r.by === S.me || iAmIn(r) || inG(r.group && G(r.group), S.me); // creator, anyone in it, or anyone in its group
+  const gLine = (g, r) => '<span class="rp-gline' + (g ? '' : ' any') + '">' + PEOPLE_SVG + (g ? esc(g.name) : r && r.away ? 'Another group' : 'Open to friends') + '</span>';
+  const iAmIn = (r) => r.who.some((id) => { const c = C(id); return c && c.pid === S.me; });
+  const plural = (n, a, b) => n + ' ' + (n === 1 ? a : (b || a + 's'));
+
+  /* ---------- Toast with undo ---------- */
+  const tEl = root.querySelector('#rp-toast');
+  let undoFn = null, tT;
+  function toast(msg, undo) {
+    undoFn = undo || null;
+    tEl.innerHTML = '<span>' + esc(msg) + '</span>' + (undo ? '<button type="button" data-act="undo">Undo</button>' : '');
+    tEl.classList.add('on'); clearTimeout(tT); tT = setTimeout(() => tEl.classList.remove('on'), undo ? 7000 : 5000);
+  }
+
+  /* ---------- Talking to the server ---------- */
+  let chain = Promise.resolve(), waiting = 0, lastSync = 0, lastTouch = Date.now();
+  async function ask(path, body) {
+    let r, j;
+    try {
+      r = await fetch(API + path, { credentials: 'include', cache: 'no-store', signal: AbortSignal.timeout(15000), ...(body ? { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-RP': '1' }, body: JSON.stringify(body) } : {}) });
+      j = await r.json();
+    } catch (e) { const x = new Error('Can\u2019t reach the raid planner. Check your internet and try again.'); x.down = true; throw x; }
+    if (!r.ok) { const x = new Error(j.error === 'login' ? 'Please log in again.' : j.error || 'Something went wrong.'); x.status = r.status; x.out = j.error === 'login'; throw x; }
+    return j;
+  }
+  function setState(st) { S = st; mode = 'in'; lastSync = Date.now(); if (!dlg.open) render(); }
+  // One change at a time, in the order you tapped. Only the last answer is shown, so quick taps never flicker back.
+  function send(a, q) {
+    waiting++;
+    const p = chain.then(() => ask('/api/do', { a, ...q }));
+    chain = p.catch(() => {});
+    return p.then((j) => { waiting--; if (j.state && !waiting) setState(j.state); return j; }, (e) => { waiting--; throw e; });
+  }
+  function fail(e) {
+    if (e.out) { S = null; mode = 'out'; loginMsg = 'You were logged out. Log in again to carry on.'; closeDlg(); render(); return; }
+    if (!('status' in e) && !e.down) console.error(e);
+    if (dlg.open) { let m = dlg.querySelector('.rp-derr'); if (!m) { m = document.createElement('p'); m.className = 'rp-derr'; m.setAttribute('role', 'alert'); dlg.appendChild(m); } m.textContent = e.message; } else toast(e.message);
+    refresh(true);
+  }
+  async function refresh(force) { // get what the others changed
+    if (waiting || (!force && Date.now() - lastSync < 5000)) return;
+    try { const j = await ask('/api/state'); if (!waiting && (mode !== 'in' || JSON.stringify(j.state) !== JSON.stringify(S))) setState(j.state); lastSync = Date.now(); }
+    catch (e) {
+      if (e.out) { const was = mode; S = null; mode = 'out'; if (was === 'in') loginMsg = 'You were logged out. Log in again to carry on.'; closeDlg(); render(); }
+      else if (!S) { mode = 'down'; render(); }
+    }
+  }
+  const focusK = (...ks) => { for (const k of ks) { const el = root.querySelector('[data-k="' + CSS.escape(k) + '"]'); if (el && !el.disabled) { el.focus(); return; } } };
+  // Do something, then say so. `now` changes the page straight away; `undo` is what the Undo button sends.
+  async function act(a, q, o = {}) {
+    if (o.now) { o.now(); render(); }
+    if (o.btn) { o.btn.disabled = true; o.btn.setAttribute('aria-busy', 'true'); }
+    try {
+      const j = await send(a, q);
+      if (o.then) o.then(j);
+      if (o.msg) toast(typeof o.msg === 'function' ? o.msg(j) : o.msg, o.undo);
+      return j;
+    } catch (e) { if (o.btn) { o.btn.disabled = false; o.btn.removeAttribute('aria-busy'); } fail(e); return null; }
+  }
+
+  /* ---------- Shared pieces ---------- */
+  const out = root.querySelector('#rp-view');
+  const head = root.querySelector('#rp-head');
+  const acct = root.querySelector('#rp-acct');
+  function renderHead() {
+    acct.innerHTML = mode === 'in' ? '<button type="button" class="rp-acct" data-act="account" data-k="acct" aria-label="Your account: ' + esc(me().name) + '">' + dot(me()) + '<span>' + esc(me().name) + '</span><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>' : '';
+    if (mode !== 'in') { head.innerHTML = ''; return; }
+    head.innerHTML = '<div class="rp-tabs" role="tablist" aria-label="Raid planner">' + TABS.map(([k, n]) =>
+      '<button type="button" role="tab" id="rp-tab-' + k + '" aria-controls="rp-view" aria-selected="' + (view.tab === k) + '" tabindex="' + (view.tab === k ? 0 : -1) + '" data-tab="' + k + '">' + n + '</button>').join('') + '</div>' +
+      '';
+  }
+  function weekNav() {
+    const o = wkOffset(view.wk);
+    const tag = o === 0 ? 'This week' : o === 1 ? 'Next week' : o === -1 ? 'Last week' : o < 0 ? (-o) + ' weeks ago' : 'In ' + o + ' weeks';
+    return '<div class="rp-weeknav"><button type="button" class="rp-icobtn" data-act="wk" data-v="-1" data-k="wk-1" aria-label="Previous week"' + (o <= -WK_BACK ? ' disabled' : '') + '>‹</button>' +
+      '<h2 class="rp-wklabel">' + weekLabel(view.wk) + ' <span class="rp-tag' + (o < 0 ? ' past' : '') + '">' + tag + '</span></h2>' +
+      '<button type="button" class="rp-icobtn" data-act="wk" data-v="1" data-k="wk1" aria-label="Next week"' + (o >= WK_AHEAD ? ' disabled' : '') + '>›</button>' +
+      (o !== 0 ? '<button type="button" class="rp-link" data-act="wknow" data-k="wknow">Back to this week</button>' : '') + '</div>';
+  }
+  const raidTitle = (r) => esc(RAID[r.raid].n) + ' <span class="rp-diff">' + esc(r.diff) + '</span>';
+  function countLine(r) {
+    const s = spots(r);
+    return '<span class="rp-count"><span class="rp-cnt sup">' + roleIcon('sup') + s.sup + '/' + s.supMax + '<span class="rp-vh"> supports</span></span><span class="rp-cnt dps">' + roleIcon('dps') + s.dps + '/' + s.dpsMax + '<span class="rp-vh"> DPS</span></span></span>';
+  }
+  function calendar(cell) {
+    const ti = todayIdx(view.wk);
+    return '<div class="rp-cal">' + DAYS.map((d, i) =>
+      '<section class="rp-day' + (i === ti ? ' today' : '') + '" aria-label="' + DAYS_LONG[i] + ' ' + fmtDay(dayDate(view.wk, i)) + '">' +
+      '<div class="rp-dayhead"><b>' + d + '</b><span>' + fmtDay(dayDate(view.wk, i)) + '</span>' + (i === ti ? '<span class="rp-tag">Today</span>' : '') + '</div>' + cell(i) + '</section>').join('') + '</div>';
+  }
+  function freeLine(i) { // how many of YOUR characters are already booked that day
+    const n = raidsOf(view.wk).filter((r) => r.day === i && live(r)).reduce((t, r) => t + r.who.filter((id) => { const c = C(id); return c && c.pid === S.me; }).length, 0);
+    return '<p class="rp-freeline' + (n ? ' all' : '') + '" title="How many of your characters are booked into raids this day">Your characters: ' + n + '<span class="rp-vh"> booked</span></p>';
+  }
+
+  /* ---------- Week: overview only ---------- */
+  function rWeek() {
+    let h = weekNav() + '<p class="rp-help">Every raid planned this week and which group is going. Gold ones are raids you are in. Tap one to see who is going.</p>';
+    h += calendar((i) => {
+      const rs = raidsOf(view.wk).filter((r) => r.day === i);
+      return freeLine(i) + (rs.length ? rs.map((r) => {
+        const g = r.group && G(r.group), s = spots(r);
+        const st = r.st === 'done' ? '<span class="rp-st-done">\u2713 Done</span>' : r.st === 'cancelled' ? '<span class="rp-st-cx">Cancelled</span>' :
+          s.n === s.size ? '<span class="rp-full">Full</span>' : '<span class="rp-left">' + plural(s.size - s.n, 'spot') + ' left</span>';
+        return '<button type="button" class="rp-raid' + (iAmIn(r) && live(r) ? ' mine' : '') + (r.st ? ' ' + r.st : '') + '" data-act="show" data-id="' + r.id + '" data-k="sh' + r.id + '">' +
+          '<span class="rp-time">' + r.time + '</span><span class="rp-rname">' + raidTitle(r) + '</span>' + gLine(g, r) +
+          '<span class="rp-rfoot">' + st + (iAmIn(r) && live(r) ? '<span class="rp-youin">You\u2019re in</span>' : '') + '</span></button>';
+      }).join('') : '<p class="rp-empty">No raids</p>');
+    });
+    return h;
+  }
+
+  /* ---------- Raid planner: calendar where you plan and join ---------- */
+  function rPlanner() {
+    const past = isPastWk(view.wk), o = wkOffset(view.wk);
+    const mineToCopy = raidsOf(view.wk).filter((r) => r.by === S.me && live(r)).length;
+    let h = weekNav() + (past ? '<p class="rp-help">This week is over. You can still tick raids as done.</p>' :
+      '<div class="rp-planbar"><p class="rp-help">Tap <b>+ Plan a raid</b> on a day. Tap <b>Join</b> to go with one of your characters. Tick <b>Done</b> when a raid is finished.</p>' +
+      (o < WK_AHEAD ? '<button type="button" class="rp-btn copy" data-act="copyweek" data-k="copyweek"' + (mineToCopy ? '' : ' disabled') + '>' + COPY_SVG + 'Copy my raids to next week' + (mineToCopy ? ' (' + mineToCopy + ')' : '') + '</button>' : '') + '</div>');
+    h += calendar((i) => {
+      const rs = raidsOf(view.wk).filter((r) => r.day === i);
+      return (past ? '' : '<button type="button" class="rp-plan" data-act="plan" data-v="' + i + '" data-k="pl' + i + '">+ Plan a raid</button>') + freeLine(i) +
+        rs.map((r) => {
+          const s = spots(r), g = r.group && G(r.group), mine = iAmIn(r);
+          const list = r.who.map(C).filter(Boolean).sort((a, b) => (a.role === b.role ? 0 : a.role === 'sup' ? -1 : 1));
+          const head = '<div class="rp-chead"><span class="rp-time">' + r.time + '</span><span class="rp-rname">' + raidTitle(r) + '</span>' + gLine(g, r) + (r.st ? '' : countLine(r)) + '</div>';
+          const tick = canTick(r) && r.st !== 'cancelled'
+            ? '<label class="rp-done"><input type="checkbox" data-act="done" data-id="' + r.id + '" data-k="dn' + r.id + '"' + (r.st === 'done' ? ' checked' : '') + '>' + 'Done' + '</label>' : '<span></span>';
+          const cx = canTick(r) && !r.st ? '<button type="button" class="rp-cx" data-act="cancel" data-id="' + r.id + '" data-k="cx' + r.id + '" aria-label="Cancel this raid" title="Cancel raid">\u2715<span class="rp-cxl">Cancel</span></button>'
+            : canTick(r) && r.st === 'cancelled' ? '<button type="button" class="rp-link" data-act="uncancel" data-id="' + r.id + '" data-k="ux' + r.id + '">Bring back</button>' : '';
+          if (r.st) { // closed: done or cancelled
+            return '<article class="rp-card2 closed ' + r.st + '">' + head +
+              '<p class="rp-closed">' + (r.st === 'done' ? '<span class="rp-st-done">\u2713 Completed</span> · ' + plural(s.n, 'player') : '<span class="rp-st-cx">Cancelled</span>') + '</p>' +
+              '<div class="rp-cardfoot">' + tick + cx + '</div></article>';
+          }
+          return '<article class="rp-card2' + (mine ? ' mine' : '') + '">' + head +
+            '<ul class="rp-who">' + list.map((c) => '<li>' + roleIcon(c.role) + '<span class="rp-wn">' + esc(c.name) + '</span>' + dot(P(c.pid)) + '</li>').join('') +
+            (s.size - s.n ? '<li class="rp-open">' + plural(s.size - s.n, 'spot') + ' left</li>' : '') + '</ul>' +
+            (past ? '' : '<div class="rp-cardbtns">' + (mine ? '<button type="button" class="rp-btn" data-act="leave" data-id="' + r.id + '" data-k="lv' + r.id + '">Leave</button>' :
+              s.n < s.size ? '<button type="button" class="rp-btn go" data-act="join" data-id="' + r.id + '" data-k="jn' + r.id + '">Join</button>' : '<span class="rp-full">Full</span>') + '</div>') +
+            '<div class="rp-cardfoot">' + tick + cx + '</div></article>';
+        }).join('');
+    });
+    return h;
+  }
+
+  /* ---------- Availability ---------- */
+  function rAvail() {
+    const mine = freeOf(view.wk, S.me);
+    let h = weekNav() + '<h2 class="rp-h">When are you free, ' + esc(me().name) + '?</h2><p class="rp-help">Tap a day: once for <b class="rp-y">free</b>, twice for <b class="rp-n">not free</b>, three times to clear it.</p>';
+    h += '<div class="rp-mydays">' + DAYS.map((d, i) => {
+      const v = mine[i], note = noteOf(view.wk, S.me, i), st = v === 1 ? 'Free' : v === 0 ? 'Not free' : 'Not set';
+      return '<div class="rp-dcol"><button type="button" class="rp-myday ' + (v === 1 ? 'yes' : v === 0 ? 'no' : 'unset') + '" aria-label="' + DAYS_LONG[i] + ' ' + fmtDay(dayDate(view.wk, i)) + ': ' + st + '. Tap to change" data-act="free" data-v="' + i + '" data-k="fr' + i + '">' +
+        '<b>' + d + '</b><small>' + fmtDay(dayDate(view.wk, i)) + '</small><span class="rp-st">' + (v === 1 ? '<span class="rp-stico" aria-hidden="true">✓</span>Free' : v === 0 ? '<span class="rp-stico" aria-hidden="true">✕</span>Not free' : 'Not set') + '</span></button>' +
+        '<button type="button" class="rp-notebtn' + (note ? ' has' : '') + '" data-act="note" data-v="' + i + '" data-k="nt' + i + '" aria-label="' + (note ? 'Edit note for ' + DAYS_LONG[i] + ': ' + esc(note) : 'Add a note for ' + DAYS_LONG[i]) + '">' + NOTE_SVG + '<span>' + (note ? esc(note) : '+ Add note') + '</span></button></div>';
+    }).join('') + '</div>';
+    h += '<div class="rp-row"><button type="button" class="rp-btn" data-act="allfree" data-k="allfree">I\u2019m free all week</button></div>';
+    h += '<h2 class="rp-h">Everyone</h2><div class="rp-scroll"><table class="rp-av"><caption class="rp-vh">Who is free, ' + weekLabel(view.wk) + '</caption><thead><tr><th scope="col"><span class="rp-vh">Player</span></th>' +
+      DAYS.map((d) => '<th scope="col">' + d + '</th>').join('') + '</tr></thead><tbody>' +
+      S.players.filter((p) => shareGroup(p.id)).map((p) => '<tr' + (p.id === S.me ? ' class="me"' : '') + '><th scope="row">' + dot(p) + '<span class="rp-pn">' + esc(p.name) + '</span></th>' + freeOf(view.wk, p.id).map((v, i) => {
+        const w = v === 1 ? 'free' : v === 0 ? 'not free' : 'not set', note = noteOf(view.wk, p.id, i);
+        const inner = '<span aria-hidden="true">' + (v === 1 ? '✓' : v === 0 ? '✕' : '') + '</span>';
+        return '<td>' + (note
+          ? '<button type="button" class="rp-avc ' + (v === 1 ? 'yes' : v === 0 ? 'no' : 'unset') + ' has-note" data-note="' + esc(note) + '" data-who="' + esc(p.name + ', ' + DAYS_LONG[i]) + '" aria-label="' + esc(p.name) + ', ' + DAYS_LONG[i] + ': ' + w + '. Note: ' + esc(note) + '">' + inner + '</button>'
+          : '<span class="rp-avc ' + (v === 1 ? 'yes' : v === 0 ? 'no' : 'unset') + '" title="' + esc(p.name) + ', ' + DAYS_LONG[i] + ': ' + w + '">' + inner + '<span class="rp-vh">' + w + '</span></span>') + '</td>';
+      }).join('') + '</tr>').join('') +
+      '</tbody></table></div><p class="rp-legend"><span class="rp-avc yes" aria-hidden="true">✓</span> free <span class="rp-avc no" aria-hidden="true">✕</span> not free <span class="rp-avc unset" aria-hidden="true"></span> not set <span class="rp-avc unset has-note" aria-hidden="true"></span> has a note (hover or tap it)</p>';
+    return h;
+  }
+
+  /* ---------- Rosters ---------- */
+  const isMain = (c) => { const pl = P(c.pid); return !!pl && pl.main === c.id; };
+  const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z" fill="currentColor"/></svg>';
+  function charRow(c, editable) {
+    const main = isMain(c);
+    const star = editable
+      ? '<button type="button" class="rp-star' + (main ? ' on' : '') + '" data-act="main" data-id="' + c.id + '" data-k="st' + c.id + '" aria-pressed="' + main + '" aria-label="' + esc(c.name) + (main ? ' is your main' : ': make this your main') + '" title="' + (main ? 'Your main' : 'Make this your main') + '">' + STAR + '</button>'
+      : (main ? '<span class="rp-star on static" title="Main character">' + STAR + '<span class="rp-vh">Main character</span></span>' : '<span class="rp-star static"></span>');
+    return '<li class="rp-ch' + (main ? ' main' : '') + '">' + classIcon(c.cls, 30) + (editable ? '<button type="button" class="rp-cn rp-edit" data-act="editchar" data-id="' + c.id + '" data-k="ed' + c.id + '" title="Change name, class or item level">' : '<span class="rp-cn">') + '<b>' + esc(c.name) + (main ? ' <span class="rp-mainlbl">Main</span>' : '') + '</b><small>' + esc(c.cls) + ' · ' + c.ilvl + (editable ? ' <span class="rp-pen" aria-hidden="true">\u270e</span><span class="rp-vh"> Change</span>' : '') + '</small>' + (editable ? '</button>' : '</span>') + star +
+      (editable ? '<button type="button" class="rp-rolebtn ' + c.role + '" data-act="role" data-id="' + c.id + '" data-k="ro' + c.id + '" aria-label="' + esc(c.name) + ' is ' + (c.role === 'sup' ? 'Support' : 'DPS') + '. Tap to switch">' + roleIcon(c.role) + '<span class="rp-rbl">' + (c.role === 'sup' ? 'Support' : 'DPS') + '</span></button>' +
+        '<button type="button" class="rp-x" data-act="delchar" data-id="' + c.id + '" data-k="x' + c.id + '" aria-label="Remove ' + esc(c.name) + '">×</button>'
+        : '<span class="rp-rolelbl ' + c.role + '">' + roleIcon(c.role) + '<span class="rp-vh">' + (c.role === 'sup' ? 'Support' : 'DPS') + '</span></span>') + '</li>';
+  }
+  function rRosters() {
+    const mine = myChars();
+    let h = mine.length ? '' : '<div class="rp-box rp-hello"><h2 class="rp-h">' + (pending ? 'You\u2019re invited' + (invited ? ' to ' + esc(invited.name) : '') + '!' : 'Welcome, ' + esc(me().name) + '!') + '</h2><p>' + (pending ? 'Add the character you want to bring, then you can join the group.' : 'Start by adding your characters. Then make a group and send your friends the invite link, or open a link they sent you.') + '</p></div>';
+    h += '<section class="rp-box"><h2 class="rp-h">Your characters</h2>';
+    h += mine.length ? '<ul class="rp-chars">' + mine.map((c) => charRow(c, true)).join('') + '</ul>' : '<p class="rp-empty">No characters yet. Add your first one below.</p>';
+    h += '<form class="rp-addform" data-act="addchar"><h3>Add a character</h3>' +
+      '<label>Name<input name="name" required maxlength="16" autocomplete="off" placeholder="Character name" data-k="an"></label>' +
+      '<label>Class<select name="cls" data-k="ac">' + CLASSES.map((c) => '<option>' + c + '</option>').join('') + '</select></label>' +
+      '<label>Item level<input name="ilvl" type="number" inputmode="numeric" required min="1500" max="1800" value="1720" data-k="ai"></label>' +
+      '<fieldset class="rp-rolepick"><legend>Role</legend>' +
+      '<label class="sup"><input type="radio" name="role" value="sup">' + roleIcon('sup') + 'Support</label>' +
+      '<label class="dps"><input type="radio" name="role" value="dps" checked>' + roleIcon('dps') + 'DPS</label></fieldset>' +
+      '<button type="submit" class="rp-btn go">Add character</button></form></section>';
+    const others = S.players.filter((p) => p.id !== S.me && shareGroup(p.id));
+    h += '<h2 class="rp-h">People in your groups</h2>' + (others.length ? '' : '<p class="rp-empty">Join a group to see other people\u2019s characters here.</p>') + '<div class="rp-others">' + others.map((p) => {
+      const cs = S.chars.filter((c) => c.pid === p.id).sort(byMain);
+      return '<section class="rp-box small" style="--c:' + p.color + '"><h3>' + dot(p) + esc(p.name) + '<small>' + plural(cs.length, 'character') + '</small></h3>' +
+        (cs.length ? '<ul class="rp-chars">' + cs.map((c) => charRow(c, false)).join('') + '</ul>' : '<p class="rp-empty">No characters yet</p>') + '</section>';
+    }).join('') + '</div>';
+    return h;
+  }
+
+  /* ---------- Groups ---------- */
+  function rGroups() {
+    const mine = myGroups();
+    const slotRow = (g, m, i) => {
+      const n = '<span class="rp-sn" aria-hidden="true">' + (i + 1) + '</span>';
+      if (!m) return '<li class="rp-slot empty">' + n + '<span class="rp-open2">Open spot</span></li>';
+      const c = C(m.c), pl = P(m.p); if (!c || !pl) return '';
+      const me = m.p === S.me, k = g.id + c.id, last = g.slots.length - 1;
+      const who = roleIcon(c.role) + classIcon(c.cls, 24) + '<span class="rp-cn"><b>' + esc(c.name) + '</b><small>' + dot(pl) + esc(pl.name) + ' · ' + c.ilvl + '</small></span>';
+      return '<li class="rp-slot' + (me ? ' me' : '') + '">' + n +
+        (me ? '<button type="button" class="rp-swap" data-act="swap" data-id="' + g.id + '" data-v="' + i + '" data-k="sw' + g.id + '" aria-label="' + esc(c.name) + ', your character. Tap to swap to another character" title="Swap character">' + who + '<span class="rp-swapic" aria-hidden="true">\u21c4</span></button>' : who) +
+        '<span class="rp-slotbtns">' +
+        '<button type="button" class="rp-mv" data-act="mvup" data-id="' + g.id + '" data-v="' + i + '" data-k="mu' + k + '" aria-label="Move ' + esc(c.name) + ' up"' + (i === 0 ? ' disabled' : '') + '>\u2191</button>' +
+        '<button type="button" class="rp-mv" data-act="mvdn" data-id="' + g.id + '" data-v="' + i + '" data-k="md' + k + '" aria-label="Move ' + esc(c.name) + ' down"' + (i === last ? ' disabled' : '') + '>\u2193</button>' +
+        (me ? '<span class="rp-mv ghost" aria-hidden="true"></span>' : '<button type="button" class="rp-mv kick" data-act="kick" data-id="' + g.id + '" data-v="' + i + '" data-k="kk' + k + '" aria-label="Remove ' + esc(pl.name) + ' (' + esc(c.name) + ') from ' + esc(g.name) + '" title="Remove from group">\u2715</button>') +
+        '</span></li>';
+    };
+    const card = (g) => {
+      const size = gSize(g), n = gMembers(g).length, full = n >= size;
+      const party = (from, label) => '<div class="rp-party">' + (label ? '<h4>' + label + '</h4>' : '') + '<ol class="rp-slots" start="' + (from + 1) + '">' + g.slots.slice(from, from + 4).map((m, j) => slotRow(g, m, from + j)).join('') + '</ol></div>';
+      const sup = gMembers(g).filter((m) => { const c = C(m.c); return c && c.role === 'sup'; }).length;
+      return '<section class="rp-box group" aria-label="' + esc(g.name) + '"><h3><span class="rp-gname">' + esc(g.name) + '</span>' +
+        '<button type="button" class="rp-mv" data-act="rename" data-id="' + g.id + '" data-k="rn' + g.id + '" aria-label="Rename ' + esc(g.name) + '" title="Rename group">\u270e</button></h3>' +
+        '<p class="rp-gcount2"><b>' + n + ' of ' + size + '</b> ' + (full ? '· Full' : '· ' + plural(size - n, 'spot') + ' open') +
+        ' <span class="rp-cnt sup">' + roleIcon('sup') + sup + '/' + size / 4 + '<span class="rp-vh"> supports</span></span><span class="rp-cnt dps">' + roleIcon('dps') + (n - sup) + '/' + (size - size / 4) + '<span class="rp-vh"> DPS</span></span></p>' +
+        '<div class="rp-parties">' + (size === 8 ? party(0, 'Party 1') + party(4, 'Party 2') : party(0, '')) + '</div>' +
+        '<div class="rp-cardbtns">' + (full ? '' : '<button type="button" class="rp-btn invite" data-act="invite" data-id="' + g.id + '" data-k="iv' + g.id + '">Copy invite link</button>') +
+        (full ? '' : '<button type="button" class="rp-link" data-act="newlink" data-id="' + g.id + '" data-k="nl' + g.id + '" title="Makes a new invite link. The old one stops working.">New link</button>') +
+        '<button type="button" class="rp-link" data-act="leavegroup" data-id="' + g.id + '" data-k="lg' + g.id + '">Leave group</button></div></section>';
+    };
+    const col = (size) => {
+      const gs = mine.filter((g) => gSize(g) === size);
+      return '<section class="rp-gcol" aria-labelledby="rp-gc' + size + '"><h2 class="rp-h" id="rp-gc' + size + '">' + size + '-player groups <small>' + gs.length + '</small></h2>' +
+        (gs.length ? gs.map(card).join('') : '<p class="rp-empty">No ' + size + '-player groups yet.</p>') + '</section>';
+    };
+    let h = '<div class="rp-gtop">' + (view.addOpen ? '' : '<button type="button" class="rp-btn go big" data-act="opengroup" data-k="og">+ Make a group</button>') +
+      '<form class="rp-joinbar" data-act="joincode"><label for="rp-jc">Got an invite?</label><input id="rp-jc" name="code" required maxlength="80" autocomplete="off" placeholder="Paste link or code" data-k="jc"><button type="submit" class="rp-btn">Join</button></form></div>' +
+      '<p class="rp-hint2">One group per lobby: you can put a different character in each group. Invite links work for 7 days.</p>';
+    const mc = myChars();
+    if (view.addOpen && !mc.length) h += '<div class="rp-box rp-hello"><h2 class="rp-h">First, add a character</h2><p>A group is made of characters, so you need at least one.</p><div class="rp-row"><button type="button" class="rp-btn go" data-act="torosters">Go to Rosters</button><button type="button" class="rp-btn" data-act="closegroup">Cancel</button></div></div>';
+    else if (view.addOpen) {
+      h += '<form class="rp-box rp-newgroup" data-act="newgroup"><h3>Make a group</h3><div class="rp-ngrid"><label>Group name<input name="gname" required maxlength="24" placeholder="e.g. Thursday static" data-k="gn"></label>' +
+        '<label>Your character<select name="char">' + mc.map((c) => '<option value="' + c.id + '">' + esc(c.name) + ' · ' + esc(c.cls) + ' · ' + (c.role === 'sup' ? 'Support' : 'DPS') + '</option>').join('') + '</select></label></div>' +
+        '<fieldset><legend>How many players?</legend><div class="rp-seg rp-sizepick"><label><input type="radio" name="size" value="4"><span>4 players<small>Serca, Cathedral, Vestige</small></span></label><label><input type="radio" name="size" value="8" checked><span>8 players<small>Kazeros, Belgardin and more</small></span></label></div></fieldset>' +
+        '<div class="rp-row"><button type="submit" class="rp-btn go">Make group</button><button type="button" class="rp-btn" data-act="closegroup">Cancel</button></div></form>';
+    }
+    h += '<div class="rp-gcols">' + col(4) + col(8) + '</div>';
+    return h;
+  }
+
+  /* ---------- Dialogs (native <dialog>) ---------- */
+  const dlg = document.createElement('dialog');
+  dlg.className = 'rp-dlg';
+  dlg.setAttribute('aria-labelledby', 'rp-dlg-title');
+  root.appendChild(dlg);
+  let dlgReturn = null, confirmFn = null;
+  const doneDlg = (...ks) => { dlgReturn = null; closeDlg(); if (ks.length) focusK(...ks); };
+  function askSure(title, text, yes, fn) {
+    openDlg(dHead(esc(title)) + '<p class="rp-dsub">' + text + '</p><div class="rp-row"><button type="button" class="rp-btn danger" data-act="yes">' + esc(yes) + '</button><button type="button" class="rp-btn" data-act="close">Cancel</button></div>');
+    confirmFn = fn; dlg.querySelector('.rp-row [data-act="close"]').focus();
+  }
+  function openDlg(html, back) {
+    if (!dlg.open) dlgReturn = back || document.activeElement;
+    dlg.innerHTML = html;
+    if (!dlg.open) dlg.showModal();
+    const f = dlg.querySelector('form select, .rp-jc:not([disabled]), .rp-row button'); if (f) f.focus();
+  }
+  function closeDlg() { if (dlg.open) dlg.close(); }
+  dlg.addEventListener('close', () => { confirmFn = null; if (view.inviteDlg) { view.inviteDlg = false; setPending(''); } const k = dlgReturn && dlgReturn.dataset && dlgReturn.dataset.k; render(); const el = k && root.querySelector('[data-k="' + CSS.escape(k) + '"]'); if (el) el.focus(); });
+  dlg.addEventListener('click', (e) => { if (e.target === dlg) closeDlg(); });
+  const dHead = (t) => '<div class="rp-dhead"><h2 id="rp-dlg-title">' + t + '</h2><button type="button" class="rp-x" data-act="close" aria-label="Close">×</button></div>';
+
+  let planDraft = null;
+  function planDialog(day) {
+    if (!planDraft) planDraft = { raid: 'kazeros', diff: 'Hard', day, time: '20:00', group: '' };
+    const d = planDraft, R = RAID[d.raid];
+    if (!R.d[d.diff]) d.diff = Object.keys(R.d)[0];
+    openDlg(dHead('Plan a raid') + '<form class="rp-dform" data-act="doplan">' +
+      '<label>Raid<select name="raid" data-dl="raid">' + RAIDS.map((r) => '<option value="' + r.k + '"' + (r.k === d.raid ? ' selected' : '') + '>' + r.n + ' (' + r.s + ' players)</option>').join('') + '</select></label>' +
+      '<fieldset><legend>Difficulty</legend><div class="rp-seg">' + Object.keys(R.d).map((k) => '<label><input type="radio" name="diff" value="' + k + '"' + (k === d.diff ? ' checked' : '') + ' data-dl="diff"><span>' + k + '<small>' + R.d[k] + '+</small></span></label>').join('') + '</div></fieldset>' +
+      '<fieldset><legend>Day</legend><div class="rp-seg days">' + DAYS.map((x, i) => '<label><input type="radio" name="day" value="' + i + '"' + (i === d.day ? ' checked' : '') + ' data-dl="day"><span>' + x + '<small>' + dayDate(view.wk, i).getUTCDate() + '</small></span></label>').join('') + '</div></fieldset>' +
+      '<label>Start time <span class="rp-hint">(server time)</span><input type="time" name="time" value="' + d.time + '" step="900" required data-dl="time"></label>' +
+      '<label>Who can join<select name="group" data-dl="group"><option value="">Anyone in my groups</option>' + myGroups().map((g) => '<option value="' + g.id + '"' + (g.id === d.group ? ' selected' : '') + '>' + esc(g.name) + '</option>').join('') + '</select></label>' +
+      '<div class="rp-row"><button type="submit" class="rp-btn go">Plan raid</button><button type="button" class="rp-btn" data-act="close">Cancel</button></div></form>');
+  }
+  function joinDialog(r, justMade) {
+    const mil = RAID[r.raid].d[r.diff], s = spots(r);
+    const booked = new Set(raidsOf(r.wk).filter((x) => x.raid === r.raid && live(x)).flatMap((x) => x.who));
+    const g = r.group && G(r.group);
+    const notInGroup = g && !inG(g, S.me);
+    const opts = myChars().map((c) => {
+      const why = c.ilvl < mil ? 'Item level ' + mil + ' needed' : booked.has(c.id) ? 'Already going to ' + RAID[r.raid].n + ' this week' :
+        c.role === 'sup' && s.sup >= s.supMax ? 'Support spots are full' : c.role === 'dps' && s.dps >= s.dpsMax ? 'DPS spots are full' : '';
+      return '<li><button type="button" class="rp-jc" data-act="dojoin" data-id="' + r.id + '" data-v="' + c.id + '"' + (why ? ' disabled' : '') + '>' + classIcon(c.cls, 34) +
+        '<span class="rp-cn"><b>' + esc(c.name) + '</b><small>' + esc(c.cls) + ' · ' + c.ilvl + '</small>' + (why ? '<em>' + why + '</em>' : '') + '</span>' + roleIcon(c.role) + '</button></li>';
+    }).join('');
+    openDlg(dHead(justMade ? 'Raid planned! Who are you bringing?' : 'Join ' + esc(RAID[r.raid].n) + ' ' + esc(r.diff)) +
+      '<p class="rp-dsub">' + DAYS_LONG[r.day] + ' ' + r.time + ' · item level ' + mil + '+' + (g ? ' · ' + esc(g.name) : '') + '</p>' +
+      (notInGroup ? '<p class="rp-warnline">This raid is for ' + esc(g.name) + '. You are not in that group.</p>' : '<ul class="rp-jlist">' + (opts || '<li class="rp-empty">Add characters on the Rosters tab first.</li>') + '</ul>') +
+      '<div class="rp-row"><button type="button" class="rp-btn" data-act="close">' + (justMade ? 'I\u2019m not going myself' : 'Cancel') + '</button></div>');
+  }
+  function setNote(wk, i, text) {
+    ((S.notes[wk] = S.notes[wk] || {})[S.me] = (S.notes[wk][S.me] || Array(7).fill(null)).slice())[i] = text || null;
+  }
+  function saveNote(i, text) {
+    const wk = view.wk, old = noteOf(wk, S.me, i), put = (t) => ({ now: () => setNote(wk, i, t) });
+    setNote(wk, i, text); dlgReturn = null; closeDlg(); focusK('nt' + i);
+    act('note', { wk, day: i, note: text }, { msg: text ? 'Note saved.' : 'Note removed.', undo: () => act('note', { wk, day: i, note: old }, { ...put(old), msg: 'Undone.' }) });
+  }
+  function noteDialog(i) {
+    const n = noteOf(view.wk, S.me, i);
+    openDlg(dHead('Note for ' + DAYS_LONG[i] + ' ' + fmtDay(dayDate(view.wk, i))) + '<form class="rp-dform" data-act="savenote" data-v="' + i + '">' +
+      '<label>Your note <span class="rp-hint">(everyone in your groups can see it)</span><textarea name="note" maxlength="200" rows="3" placeholder="e.g. Can only start after 21:00">' + esc(n) + '</textarea></label>' +
+      '<p class="rp-count200" aria-live="polite"><span>' + n.length + '</span>/200</p>' +
+      '<div class="rp-row"><button type="submit" class="rp-btn go">Save note</button>' + (n ? '<button type="button" class="rp-btn" data-act="delnote" data-v="' + i + '">Remove note</button>' : '') + '<button type="button" class="rp-btn" data-act="close">Cancel</button></div></form>');
+    const ta = dlg.querySelector('textarea'); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
+  }
+  function renameDialog(g) {
+    openDlg(dHead('Rename group') + '<form class="rp-dform" data-act="rename" data-id="' + g.id + '"><label>Group name<input name="gname" required maxlength="24" value="' + esc(g.name) + '"></label>' +
+      '<div class="rp-row"><button type="submit" class="rp-btn go">Save name</button><button type="button" class="rp-btn" data-act="close">Cancel</button></div></form>');
+    const i = dlg.querySelector('input'); i.focus(); i.select();
+  }
+  const otherGroups = (cid, g) => S.groups.filter((x) => x !== g && x.slots.some((m) => m && m.c === cid));
+  const alsoIn = (cid, g) => { const o = otherGroups(cid, g); return o.length ? '<em class="rp-alsoin">' + PEOPLE_SVG + 'Also in ' + o.map((x) => esc(x.name)).join(', ') + '</em>' : ''; };
+  function swapDialog(g, i) {
+    const cur = g.slots[i] && g.slots[i].c;
+    openDlg(dHead('Swap character in ' + esc(g.name)) + '<p class="rp-dsub">Pick the character you want in this group instead. You can use a character in more than one group.</p>' +
+      '<ul class="rp-jlist">' + myChars().map((c) => '<li><button type="button" class="rp-jc' + (c.id === cur ? ' cur' : '') + '" data-act="doswap" data-id="' + g.id + '" data-v="' + c.id + '"' + (c.id === cur ? ' disabled' : '') + '>' + classIcon(c.cls, 34) +
+        '<span class="rp-cn"><b>' + esc(c.name) + '</b><small>' + esc(c.cls) + ' · ' + c.ilvl + '</small>' + (c.id === cur ? '<em class="rp-curlbl">In this group now</em>' : '') + alsoIn(c.id, g) + '</span>' + roleIcon(c.role) + '</button></li>').join('') + '</ul>' +
+      '<div class="rp-row"><button type="button" class="rp-btn" data-act="close">Cancel</button></div>');
+  }
+  function pickCharDialog(g, code) { // g = what the server says about the invite
+    const mc = myChars();
+    openDlg(dHead('Join ' + esc(g.name)) + '<p class="rp-dsub">' + g.size + '-player group · ' + g.n + ' of ' + g.size + ' in it. Which character are you bringing?</p>' +
+      '<ul class="rp-jlist">' + (mc.map((c) => '<li><button type="button" class="rp-jc" data-act="pickchar" data-id="' + code + '" data-v="' + c.id + '">' + classIcon(c.cls, 34) +
+        '<span class="rp-cn"><b>' + esc(c.name) + '</b><small>' + esc(c.cls) + ' · ' + c.ilvl + '</small>' + alsoIn(c.id, g) + '</span>' + roleIcon(c.role) + '</button></li>').join('') || '<li class="rp-empty">Add characters on the Rosters tab first.</li>') + '</ul>' +
+      '<div class="rp-row"><button type="button" class="rp-btn" data-act="close">Cancel</button></div>');
+  }
+  function editDialog(c) {
+    openDlg(dHead('Change ' + esc(c.name)) + '<form class="rp-dform" data-act="editchar" data-id="' + c.id + '"><label>Item level<input name="ilvl" type="number" inputmode="numeric" required min="1500" max="1800" value="' + c.ilvl + '"></label>' +
+      '<label>Name<input name="name" required maxlength="16" autocomplete="off" value="' + esc(c.name) + '"></label>' +
+      '<label>Class<select name="cls">' + CLASSES.map((x) => '<option' + (x === c.cls ? ' selected' : '') + '>' + x + '</option>').join('') + '</select></label>' +
+      '<div class="rp-row"><button type="submit" class="rp-btn go">Save</button><button type="button" class="rp-btn" data-act="close">Cancel</button></div></form>');
+    const i = dlg.querySelector('input'); i.focus(); i.select();
+  }
+  const PRIVACY = '<p>We keep your Discord ID and name, plus what you type here: characters, groups, raids, free days and notes. People in your groups can see those. We never get your email, password or messages.</p>' +
+    '<p>It is stored with Cloudflare and used only to run this planner. Past weeks are deleted after about a month. One cookie keeps you logged in for 90 days.</p>';
+  function accountDialog() {
+    openDlg(dHead('Your account') + '<form class="rp-dform" data-act="setname"><label>Name your friends see<input name="name" required maxlength="20" autocomplete="off" value="' + esc(me().name) + '"></label>' +
+      '<div class="rp-row"><button type="submit" class="rp-btn go">Save name</button><button type="button" class="rp-btn" data-act="logout">Log out</button></div></form>' +
+      '<details class="rp-priv"><summary>Privacy: what we keep</summary>' + PRIVACY + '</details>' +
+      '<p class="rp-delme"><button type="button" class="rp-link danger" data-act="deleteme">Delete my data</button></p>');
+    dlg.querySelector('input').focus();
+  }
+  function linkDialog(link) { // when the browser won't let us copy
+    openDlg(dHead('Your invite link') + '<div class="rp-dform"><label>Copy this and send it to your friends<input readonly value="' + esc(link) + '"></label></div><div class="rp-row"><button type="button" class="rp-btn go" data-act="copylink">Copy</button><button type="button" class="rp-btn" data-act="close">Close</button></div>');
+    const i = dlg.querySelector('input'); i.focus(); i.select();
+  }
+  const linkOf = (code) => location.origin + '/raid-planner/?join=' + code;
+  function copyLink(code, msg) {
+    const link = linkOf(code);
+    try { navigator.clipboard.writeText(link).then(() => toast(msg || 'Invite link copied. Paste it to your friends in Discord. It works for 7 days.'), () => linkDialog(link)); } catch (e) { linkDialog(link); }
+  }
+  async function openInvite(code) { // from a link, or typed on the Groups tab
+    try {
+      const g = (await ask('/api/peek?code=' + encodeURIComponent(code))).group; invited = g;
+      if (g.mine) { setPending(''); setTab('groups'); toast('You are already in ' + g.name + '.'); return; }
+      if (g.n >= g.size) { setPending(''); render(); toast(g.name + ' is full (' + g.size + ' players).'); return; }
+      if (!myChars().length) { setPending(code); setTab('rosters'); return; }
+      setPending(code); pickCharDialog(g, code); view.inviteDlg = true;
+    } catch (e) { if (e.down) { fail(e); return; } setPending(''); if (e.out) fail(e); else { render(); toast(e.message); } }
+  }
+  function showDialog(r) {
+    const s = spots(r), g = r.group && G(r.group);
+    const list = r.who.map(C).filter(Boolean).sort((a, b) => (a.role === b.role ? 0 : a.role === 'sup' ? -1 : 1));
+    openDlg(dHead(raidTitle(r)) + '<p class="rp-dsub">' + DAYS_LONG[r.day] + ' ' + fmtDay(dayDate(r.wk, r.day)) + ', ' + r.time + '</p><p>' + gLine(g, r) + '</p>' +
+      (r.st === 'done' ? '<p class="rp-closed"><span class="rp-st-done">\u2713 Completed</span></p>' : r.st === 'cancelled' ? '<p class="rp-closed"><span class="rp-st-cx">Cancelled</span></p>' : '') + countLine(r) +
+      '<ul class="rp-who big">' + list.map((c) => '<li>' + roleIcon(c.role) + classIcon(c.cls, 26) + '<span class="rp-wn">' + esc(c.name) + ' <small>' + c.ilvl + '</small></span>' + dot(P(c.pid)) + '<span class="rp-pn">' + esc(P(c.pid).name) + '</span></li>').join('') +
+      (s.size - s.n ? '<li class="rp-open">' + plural(s.size - s.n, 'spot') + ' left</li>' : '') + '</ul>' +
+      '<div class="rp-row"><button type="button" class="rp-btn go" data-act="toplanner">Open in Raid planner</button><button type="button" class="rp-btn" data-act="close">Close</button></div>');
+  }
+
+  /* ---------- Render ---------- */
+  const DISCORD = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M19.3 5.3A17 17 0 0 0 15.1 4l-.5 1a15.500 15.500 0 0 0-5.200 0L8.900 4a17 17 0 0 0-4.200 1.300C2 9.200 1.300 13 1.600 16.800A17 17 0 0 0 6.800 19.400l1.100-1.800-1.700-.8.4-.3a12.200 12.200 0 0 0 10.800 0l.4.3-1.700.8 1.100 1.800a17 17 0 0 0 5.200-2.600c.4-4.400-.7-8.200-3.100-11.500zM8.700 14.500c-1 0-1.900-.9-1.900-2.100s.8-2.100 1.900-2.100 1.900.9 1.900 2.100-.8 2.100-1.900 2.100zm6.600 0c-1 0-1.900-.9-1.900-2.100s.8-2.100 1.900-2.100 1.900.9 1.900 2.100-.8 2.100-1.900 2.100z"/></svg>';
+  function rOut() {
+    return '<div class="rp-box rp-login">' + (loginMsg ? '<p class="rp-warnline" role="alert">' + esc(loginMsg) + '</p>' : '') +
+      '<h2>' + (invited ? 'You\u2019re invited to ' + esc(invited.name) + '!' : pending ? 'You\u2019re invited!' : 'Plan your raids with friends') + '</h2>' +
+      (invited ? '<p>' + invited.size + '-player group, ' + invited.n + ' of ' + invited.size + ' in it. Log in to join.</p>' : '') +
+      '<a class="rp-btn discord" href="' + API + '/auth/login' + (pending ? '?join=' + pending : '') + '">' + DISCORD + 'Log in with Discord</a>' +
+      '<ol class="rp-steps"><li><b>Log in</b> with your Discord account.</li><li><b>Add your characters</b> on the Rosters tab.</li><li>' + (pending ? '<b>Join the group</b> with the character you pick.' : '<b>Make a group</b> and send your friends the link.') + '</li></ol>' +
+      '<details class="rp-priv"><summary>Privacy: what we keep</summary>' + PRIVACY + '<p>You can delete all of it yourself at any time: tap your name, then Delete my data.</p></details></div>';
+  }
+  const rDown = () => '<div class="rp-box rp-login"><h2>Can\u2019t reach the raid planner</h2><p>Check your internet, or try again in a minute. Nothing you saved is lost.</p><button type="button" class="rp-btn go" data-act="retry">Try again</button></div>';
+  // What someone is typing survives a refresh. `drop` = the form that was just sent.
+  function render(drop) {
+    const act1 = document.activeElement, fk = act1 && act1.dataset ? act1.dataset.k : null;
+    let caret = null; try { caret = act1.selectionStart; } catch (e) { /* number fields */ }
+    const typed = [...out.querySelectorAll('form')].filter((f) => f.dataset.act !== drop).map((f) => [f.dataset.act, [...f.elements].filter((x) => x.name).map((x) => [x.name, x.type === 'radio' ? (x.checked ? x.value : null) : x.value, x.type])]);
+    renderHead();
+    if (mode === 'in') { out.setAttribute('role', 'tabpanel'); out.setAttribute('aria-labelledby', 'rp-tab-' + view.tab); out.tabIndex = 0; } else { out.removeAttribute('role'); out.removeAttribute('aria-labelledby'); out.removeAttribute('tabindex'); }
+    out.innerHTML = mode === 'loading' ? '<p class="rp-empty rp-loading">Loading\u2026</p>' : mode === 'out' ? rOut() : mode === 'down' ? rDown() :
+      ({ week: rWeek, planner: rPlanner, availability: rAvail, rosters: rRosters, groups: rGroups })[view.tab]();
+    typed.forEach(([a, els]) => { const f = out.querySelector('form[data-act="' + a + '"]'); if (f) els.forEach(([n, v, ty]) => {
+      if (v === null) return;
+      if (ty === 'radio') { const x = f.querySelector('input[name="' + n + '"][value="' + v + '"]'); if (x) x.checked = true; }
+      else { const x = f.elements[n]; if (x && (x.tagName !== 'SELECT' || [...x.options].some((y) => y.value === v))) x.value = v; }
+    }); });
+    if (fk && !dlg.open) { const el = root.querySelector('[data-k="' + CSS.escape(fk) + '"]'); if (el && el !== document.activeElement) { el.focus({ preventScroll: true }); if (caret != null) try { el.setSelectionRange(caret, caret); } catch (e) { /* not a text field */ } } }
+  }
+  function setTab(t) { view.tab = t; try { history.replaceState(null, '', '#' + t); } catch (e) { /* sandboxed preview */ } render(); }
+
+  /* ---------- Events ---------- */
+  function setSt(r, st, msg) { // done / cancelled / open, with undo
+    const id = r.id, old = r.st || null, put = (x) => () => { const y = S.raids.find((z) => z.id === id); if (y) { if (x) y.st = x; else delete y.st; } };
+    act('status', { id, st }, { now: put(st), msg, undo: () => act('status', { id, st: old }, { now: put(old), msg: 'Undone.' }) });
+  }
+  root.addEventListener('click', (e) => {
+    const tab = e.target.closest('[data-tab]');
+    if (tab) { setTab(tab.dataset.tab); return; }
+    const b = e.target.closest('button[data-act]');
+    if (!b) return;
+    const a = b.dataset.act, id = b.dataset.id, v = b.dataset.v;
+    const r = id && S && S.raids.find((x) => x.id === id), rn = r && RAID[r.raid].n + ' ' + r.diff;
+    if (['show', 'join', 'dojoin', 'leave', 'cancel', 'uncancel'].includes(a) && !r) { closeDlg(); toast('That raid is gone.'); refresh(true); return; }
+    if (['invite', 'newlink', 'leavegroup', 'kick', 'mvup', 'mvdn', 'rename', 'swap', 'doswap'].includes(a) && !G(id)) { closeDlg(); toast('You are not in that group any more.'); refresh(true); return; }
+    switch (a) {
+      case 'undo': { const f = undoFn; undoFn = null; tEl.classList.remove('on'); if (f) f(); return; }
+      case 'retry': mode = 'loading'; render(); boot(); return;
+      case 'yes': if (confirmFn) confirmFn(b); return;
+      case 'account': accountDialog(); return;
+      case 'logout': case 'deleteme': {
+        const bye = (btn) => act(a, {}, { btn, then: () => { S = null; mode = 'out'; loginMsg = ''; view.tab = 'week'; setPending(''); doneDlg(); render(); toast(a === 'logout' ? 'You are logged out.' : 'All your data is deleted.'); } });
+        if (a === 'logout') bye(b); else askSure('Delete all your data?', 'Your characters, groups, free days and notes are deleted and you leave every raid. This can\u2019t be undone.', 'Delete everything', bye);
+        return;
+      }
+      case 'torosters': view.addOpen = false; setTab('rosters'); focusK('an'); return;
+      case 'copylink': { const i = dlg.querySelector('input'); i.select(); try { navigator.clipboard.writeText(i.value).then(() => { b.textContent = 'Copied'; }, () => document.execCommand('copy')); } catch (e) { document.execCommand('copy'); } return; }
+      case 'close': closeDlg(); return;
+      case 'wk': {
+        const o = wkOffset(view.wk) + (+v); if (o < -WK_BACK || o > WK_AHEAD) return;
+        view.wk = addWeeks(view.wk, +v); render();
+        const at = wkOffset(view.wk), other = root.querySelector('[data-k="' + (+v > 0 ? 'wk-1' : 'wk1') + '"]');
+        if ((at === WK_AHEAD || at === -WK_BACK) && other) other.focus(); // the pressed arrow is now disabled
+        return;
+      }
+      case 'wknow': view.wk = startWeek(); render(); { const b = root.querySelector('[data-k="wk1"]'); if (b) b.focus(); } return;
+      case 'show': showDialog(r); return;
+      case 'toplanner': dlgReturn = null; closeDlg(); setTab('planner'); return;
+      case 'plan': planDraft = null; planDialog(+v); return;
+      case 'join': joinDialog(r); return;
+      case 'dojoin': act('join', { id, char: v }, { btn: b, then: () => { doneDlg('lv' + id); toast(C(v).name + ' joined ' + rn + ' on ' + DAYS_LONG[r.day] + '.', () => act('leave', { id }, { msg: 'Undone.' })); } }); return;
+      case 'leave': {
+        const cid = r.who.find((x) => C(x) && C(x).pid === S.me);
+        act('leave', { id }, { btn: b, msg: 'You left ' + rn + '.', undo: () => act('join', { id, char: cid }, { msg: 'Undone.' }), then: () => focusK('jn' + id) }); return;
+      }
+      case 'cancel': setSt(r, 'cancelled', rn + ' cancelled.'); focusK('ux' + id); return;
+      case 'uncancel': setSt(r, null, rn + ' is back on.'); focusK('cx' + id); return;
+      case 'copyweek': {
+        const nx = addWeeks(view.wk, 1);
+        act('copyweek', { wk: view.wk }, { btn: b, then: (j) => {
+          const ids = j.res.ids, n = ids.length; if (n) { view.wk = nx; render(); focusK('wk-1'); } else render();
+          toast(n ? 'Copied ' + plural(n, 'raid') + ' to ' + weekLabel(nx) + '. Your characters are in, the others join again.' : 'Those raids are already in next week.', n ? () => act('undocopy', { ids }, { msg: 'Undone.' }) : null);
+        } }); return;
+      }
+      case 'free': { // blank -> free -> not free -> blank
+        const wk = view.wk, arr = freeOf(wk, S.me).slice(), nv = arr[+v] === 1 ? 0 : arr[+v] === 0 ? null : 1; arr[+v] = nv;
+        act('free', { wk, day: +v, v: nv }, { now: () => { (S.free[wk] = S.free[wk] || {})[S.me] = arr; } }); return;
+      }
+      case 'allfree': {
+        const wk = view.wk, old = freeOf(wk, S.me).slice(), put = (x) => () => { (S.free[wk] = S.free[wk] || {})[S.me] = x; }, all = [1, 1, 1, 1, 1, 1, 1];
+        act('freeweek', { wk, v: all }, { now: put(all), msg: 'Marked free all week.', undo: () => act('freeweek', { wk, v: old }, { now: put(old), msg: 'Undone.' }) }); return;
+      }
+      case 'note': noteDialog(+v); return;
+      case 'delnote': saveNote(+v, ''); return;
+      case 'invite': {
+        const g = G(id);
+        if (g.codeExp > Date.now() + 6e4) { copyLink(g.code); act('invite', { id }); } // copying keeps the link alive for another 7 days
+        else act('invite', { id }, { btn: b, then: (j) => { render(); copyLink(j.res.code); } });
+        return;
+      }
+      case 'newlink': act('invite', { id, fresh: 1 }, { btn: b, then: (j) => { render(); focusK('nl' + id); copyLink(j.res.code, 'New invite link copied. The old link no longer works.'); } }); return;
+      case 'main': {
+        const c = C(id), old = me().main, nv = old === id ? null : id, put = (x) => () => { me().main = x; };
+        act('main', { id: nv }, { now: put(nv), msg: nv ? c.name + ' is now your main.' : c.name + ' is no longer your main.', undo: () => act('main', { id: old }, { now: put(old), msg: 'Undone.' }) }); return;
+      }
+      case 'role': { const c = C(id), role = c.role === 'sup' ? 'dps' : 'sup'; act('editchar', { ...c, role }, { now: () => { C(id).role = role; } }); return; }
+      case 'editchar': editDialog(C(id)); return;
+      case 'delchar': {
+        const c = C(id), gs = S.groups.filter((g) => g.slots.some((m) => m && m.c === id));
+        askSure('Remove ' + c.name + '?', 'It is taken out of your roster and every raid.' + (gs.length ? ' You also leave <b>' + gs.map((g) => esc(g.name)).join(', ') + '</b>, because you are in it with this character.' : ''), 'Remove', (btn) =>
+          act('delchar', { id }, { btn, then: () => { doneDlg('an'); toast('Removed ' + c.name + '.'); } })); return;
+      }
+      case 'opengroup': view.addOpen = true; render(); { const f = root.querySelector('.rp-newgroup input'); if (f) f.focus(); } return;
+      case 'closegroup': view.addOpen = false; break;
+      case 'leavegroup': { const g = G(id); askSure('Leave ' + g.name + '?', gMembers(g).length > 1 ? 'You also leave its coming raids. You need a new invite link to come back.' : 'You are the last one in it, so the group and its raids are deleted.', 'Leave group', (btn) => act('leavegroup', { id }, { btn, then: () => { doneDlg('jc'); toast('You left ' + g.name + '.'); } })); return; }
+      case 'kick': {
+        const g = G(id), m = g.slots[+v]; if (!m) return; const n = P(m.p).name;
+        askSure('Remove ' + n + ' from ' + g.name + '?', 'They also leave its coming raids. They can come back with an invite link.', 'Remove', (btn) => act('kick', { id, user: m.p }, { btn, then: () => { doneDlg('iv' + id, 'lg' + id); toast(n + ' was removed from ' + g.name + '.'); } })); return;
+      }
+      case 'mvup': case 'mvdn': {
+        const g = G(id), i = +v, j = a === 'mvup' ? i - 1 : i + 1; if (j < 0 || j >= g.slots.length) return;
+        const m = g.slots[i];
+        act('move', { id, user: m.p, dir: a === 'mvup' ? 'up' : 'down' }, { now: () => { [g.slots[i], g.slots[j]] = [g.slots[j], g.slots[i]]; } });
+        focusK((a === 'mvup' ? 'mu' : 'md') + id + m.c, (a === 'mvup' ? 'md' : 'mu') + id + m.c); return;
+      }
+      case 'rename': renameDialog(G(id)); return;
+      case 'swap': swapDialog(G(id), +v); return;
+      case 'doswap': {
+        const g = G(id), c = C(v), cur = g.slots.find((m) => m && m.p === S.me); if (!cur || !c) return;
+        const old = C(cur.c);
+        act('swap', { id, char: v }, { btn: b, then: () => { doneDlg('sw' + id); toast(old.name + ' swapped for ' + c.name + ' in ' + g.name + '.', () => act('swap', { id, char: old.id }, { msg: 'Undone.' })); } }); return;
+      }
+      case 'pickchar': act('joingroup', { code: id, char: v }, { btn: b, then: (j) => { const g = G(j.res.id); view.inviteDlg = false; setPending(''); view.tab = 'groups'; doneDlg(); setTab('groups'); focusK('lg' + g.id); toast('You joined ' + g.name + ' with ' + C(v).name + '.'); } }); return;
+      default: return;
+    }
+    render();
+  });
+  root.addEventListener('change', (e) => {
+    const t = e.target;
+    if (t.dataset.act === 'done') {
+      const r = S.raids.find((x) => x.id === t.dataset.id); if (!r) return;
+      setSt(r, t.checked ? 'done' : null, RAID[r.raid].n + ' ' + r.diff + (t.checked ? ' marked as done.' : ' is open again.')); return;
+    }
+    if (t.dataset.dl && planDraft) { // plan form keeps its choices; changing the raid refreshes the difficulty buttons
+      const k = t.dataset.dl; planDraft[k] = k === 'day' ? +t.value : t.value;
+      if (k === 'raid') planDialog(planDraft.day);
+      return;
+    }
+    if (t.name === 'cls' && t.form) { // supports default to the green cross
+      const want = SUPPORT_CLASSES.includes(t.value) ? 'sup' : 'dps';
+      t.form.querySelector('input[name="role"][value="' + want + '"]').checked = true;
+    }
+  });
+  root.addEventListener('submit', (e) => {
+    const f = e.target; e.preventDefault();
+    const fd = new FormData(f), btn = f.querySelector('[type="submit"]'); if (btn && btn.disabled) return;
+    if (f.dataset.act === 'addchar') {
+      const name = String(fd.get('name') || '').trim(), il = Math.round(+fd.get('ilvl'));
+      if (!name || !(il >= 1500 && il <= 1800)) { toast('Type a name and an item level between 1500 and 1800.'); return; }
+      const first = !myChars().length;
+      act('addchar', { name, ilvl: il, cls: fd.get('cls'), role: fd.get('role') }, { btn, then: () => {
+        render('addchar');
+        if (pending) { openInvite(pending); return; }
+        toast(first ? 'Added ' + name + '. Add more, or go to Groups to make or join one.' : 'Added ' + name + '.'); focusK('an');
+      } });
+    } else if (f.dataset.act === 'editchar') {
+      const c = C(f.dataset.id); if (!c) { closeDlg(); return; }
+      act('editchar', { id: c.id, role: c.role, name: fd.get('name'), ilvl: fd.get('ilvl'), cls: fd.get('cls') }, { btn, then: () => { doneDlg('ed' + c.id); toast('Saved.'); } });
+    } else if (f.dataset.act === 'setname') {
+      act('setname', { name: fd.get('name') }, { btn, then: () => { doneDlg('acct'); toast('Your friends now see you as ' + me().name + '.'); } });
+    } else if (f.dataset.act === 'doplan') {
+      const d = planDraft;
+      act('plan', { wk: view.wk, day: d.day, time: d.time || '20:00', raid: d.raid, diff: d.diff, group: d.group || null }, { btn, then: (j) => {
+        planDraft = null; const r = S.raids.find((x) => x.id === j.res.id); if (r) { render(); joinDialog(r, true); } else closeDlg();
+      } });
+    } else if (f.dataset.act === 'newgroup') {
+      const name = String(fd.get('gname') || '').trim();
+      if (!name) { toast('Give the group a name.'); return; }
+      act('newgroup', { name, size: +fd.get('size'), char: fd.get('char') }, { btn, then: (j) => { view.addOpen = false; render('newgroup'); focusK('iv' + j.res.id); toast('Made ' + name + '. Copy the invite link and send it to your friends.'); } });
+    } else if (f.dataset.act === 'joincode') {
+      const m = String(fd.get('code') || '').trim().match(/(?:join=|^)([A-Za-z0-9]{8})(?![A-Za-z0-9])/);
+      if (!m) { toast('That doesn\u2019t look like an invite link. Ask your friend to copy it again.'); return; }
+      f.reset(); openInvite(m[1].toUpperCase());
+    } else if (f.dataset.act === 'rename') {
+      const g = G(f.dataset.id), name = String(fd.get('gname') || '').trim(); if (!g || !name) return;
+      const old = g.name; act('rename', { id: g.id, name }, { btn, then: () => { doneDlg('rn' + g.id); toast(old + ' is now called ' + name + '.', () => act('rename', { id: g.id, name: old }, { msg: 'Undone.' })); } });
+    } else if (f.dataset.act === 'savenote') saveNote(+f.dataset.v, String(fd.get('note') || '').replace(/\s+/g, ' ').trim().slice(0, 200));
+  });
+  head.addEventListener('keydown', (e) => {
+    const t = e.target.closest('[role="tab"]');
+    if (!t || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+    e.preventDefault();
+    const ks = TABS.map((x) => x[0]);
+    let i = ks.indexOf(t.dataset.tab);
+    i = e.key === 'Home' ? 0 : e.key === 'End' ? ks.length - 1 : (i + (e.key === 'ArrowRight' ? 1 : -1) + ks.length) % ks.length;
+    setTab(ks[i]); root.querySelector('#rp-tab-' + ks[i]).focus();
+  });
+  /* ---------- Note popups on the Everyone table (hover, keyboard focus or tap) ---------- */
+  const tip = document.createElement('div');
+  tip.className = 'rp-tip'; tip.id = 'rp-tip'; tip.setAttribute('role', 'tooltip'); tip.hidden = true;
+  root.appendChild(tip);
+  let tipFor = null;
+  function showTip(el) {
+    tipFor = el; tip.innerHTML = '<b>' + esc(el.dataset.who) + '</b>' + esc(el.dataset.note); tip.hidden = false;
+    const r = el.getBoundingClientRect(), tw = Math.min(260, innerWidth - 16);
+    tip.style.maxWidth = tw + 'px';
+    const w = tip.offsetWidth, hgt = tip.offsetHeight;
+    let x = r.left + r.width / 2 - w / 2; x = Math.max(8, Math.min(x, innerWidth - w - 8));
+    let y = r.top - hgt - 8; if (y < 8) y = r.bottom + 8;
+    tip.style.left = x + 'px'; tip.style.top = y + 'px';
+  }
+  function hideTip() { tip.hidden = true; tipFor = null; }
+  root.addEventListener('mouseover', (e) => { const n = e.target.closest('.has-note[data-note]'); if (n && n !== tipFor) showTip(n); });
+  root.addEventListener('mouseout', (e) => { const n = e.target.closest('.has-note[data-note]'); if (n && !n.contains(e.relatedTarget)) hideTip(); });
+  root.addEventListener('focusin', (e) => { const n = e.target.closest('.has-note[data-note]'); if (n && n.matches(':focus-visible')) showTip(n); else if (tipFor && !n) hideTip(); });
+  root.addEventListener('focusout', (e) => { if (e.target === tipFor) hideTip(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && tipFor) hideTip(); });
+  addEventListener('scroll', () => { if (tipFor) hideTip(); }, { passive: true, capture: true });
+  dlg.addEventListener('input', (e) => { if (e.target.name === 'note') { const c = dlg.querySelector('.rp-count200 span'); if (c) c.textContent = e.target.value.length; } });
+
+  window.addEventListener('hashchange', () => { const t = location.hash.slice(1); if (TABS.some((x) => x[0] === t) && t !== view.tab) { view.tab = t; render(); } });
+
+  /* ---------- Start, and keep up with what friends change ---------- */
+  async function boot() {
+    render();
+    await refresh(true);
+    if (mode === 'out' && pending) { // say which group the link is for
+      try { invited = (await ask('/api/peek?code=' + pending)).group; } catch (e) { if (e.status === 404) { setPending(''); loginMsg = e.message; } } render();
+    }
+    if (mode !== 'in') return;
+    if (!myChars().length && view.tab !== 'groups') setTab('rosters'); // first visit starts with adding characters
+    if (pending) openInvite(pending);
+  }
+  const wake = () => { if (!document.hidden && mode !== 'loading' && mode !== 'out') refresh(); };
+  ['pointerdown', 'keydown'].forEach((ev) => addEventListener(ev, () => { lastTouch = Date.now(); }, { passive: true }));
+  document.addEventListener('visibilitychange', wake); addEventListener('focus', wake); addEventListener('pageshow', (e) => { if (e.persisted) wake(); });
+  setInterval(() => { if (Date.now() - lastTouch < 18e5) wake(); }, 60000); // every minute while the page is open and in use
+  boot();
+})();
