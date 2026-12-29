@@ -96,13 +96,17 @@
     const sup = cs.filter((c) => c.role === 'sup').length;
     return { size, n: cs.length, sup, supMax: size / 4, dps: cs.length - sup, dpsMax: size - size / 4 };
   };
+  const openText = (s) => { // nearly full: say exactly who is missing
+    const sup = s.supMax - s.sup, dps = s.dpsMax - s.dps, l = []; if (s.size - s.n > 2) return plural(s.size - s.n, 'spot') + ' left';
+    if (sup > 0) l.push(plural(sup, 'support')); if (dps > 0) l.push(dps + ' DPS'); return l.join(' + ') + ' needed';
+  };
   const live = (r) => r.st !== 'cancelled';
   const isPastWk = (wk) => wkOffset(wk) < 0;
   // The spots of a raid, in the same shape as a group's, so both can be shown and moved the same way
   const raidTeam = (r) => ({ id: r.id, raid: r, slots: (r.seats || Array.from({ length: RAID[r.raid].s }, (_, i) => r.who[i] || null)).map((x) => { const c = x && C(x); return c ? { p: c.pid, c: c.id } : null; }) });
   const T = (id) => { const g = G(id), r = !g && S.raids.find((x) => x.id === id); return g || (r ? raidTeam(r) : null); };
   const canTick = (r) => r.by === S.me || iAmIn(r) || inG(r.group && G(r.group), S.me); // creator, anyone in it, or anyone in its group
-  const gLine = (g, r) => '<span class="rp-gline' + (g ? '' : ' any') + '">' + PEOPLE_SVG + (g ? esc(g.name) : r && r.away ? 'Another group' : 'Open to friends') + '</span>';
+  const gLine = (g, r) => '<span class="rp-gline' + (g ? '' : ' any') + '">' + PEOPLE_SVG + (g ? esc(g.name) : r && r.away ? 'Another group' : 'Open to friends') + '</span>' + (r && r.rep ? '<span class="rp-repeat"><i aria-hidden="true">\u21bb</i> Every week</span>' : '');
   const iAmIn = (r) => r.who.some((id) => { const c = C(id); return c && c.pid === S.me; });
   const plural = (n, a, b) => n + ' ' + (n === 1 ? a : (b || a + 's'));
 
@@ -231,7 +235,7 @@
       return freeLine(i) + (rs.length ? rs.map((r) => {
         const g = r.group && G(r.group), s = spots(r);
         const st = r.st === 'done' ? '<span class="rp-st-done">\u2713 Done</span>' : r.st === 'cancelled' ? '<span class="rp-st-cx">Cancelled</span>' :
-          s.n === s.size ? '<span class="rp-full">Full</span>' : '<span class="rp-left">' + plural(s.size - s.n, 'spot') + ' left</span>';
+          s.n === s.size ? '<span class="rp-full">Full</span>' : '<span class="rp-left' + (s.size - s.n < 3 ? ' few' : '') + '">' + openText(s) + '</span>';
         return '<button type="button" class="rp-raid' + (iAmIn(r) && live(r) ? ' mine' : '') + (r.st ? ' ' + r.st : '') + '" data-act="show" data-id="' + r.id + '" data-k="sh' + r.id + '">' +
           '<span class="rp-time">' + r.time + '</span><span class="rp-rname">' + raidTitle(r) + '</span>' + gLine(g, r) +
           '<span class="rp-rfoot">' + st + (iAmIn(r) && live(r) ? '<span class="rp-youin">You\u2019re in</span>' : '') + '</span></button>';
@@ -243,7 +247,7 @@
   /* ---------- Raid planner: calendar where you plan and join ---------- */
   function rPlanner() {
     const past = isPastWk(view.wk), o = wkOffset(view.wk);
-    const mineToCopy = raidsOf(view.wk).filter((r) => r.by === S.me && live(r)).length;
+    const mineToCopy = raidsOf(view.wk).filter((r) => r.by === S.me && live(r) && !r.rep).length;
     let h = weekNav() + (past ? '<p class="rp-help">This week is over. You can still tick raids as done.</p>' :
       '<div class="rp-planbar"><p class="rp-help"><b>Plan raids and join them here.</b> Tap <b>+ Plan a raid</b> on a day, and pick a group to add everyone in it at once. Tap a raid to see the parties and move people. Tick <b>Done</b> when it is finished.</p>' +
       (o < WK_AHEAD ? '<button type="button" class="rp-btn copy" data-act="copyweek" data-k="copyweek"' + (mineToCopy ? '' : ' disabled') + '>' + COPY_SVG + 'Copy my raids to next week' + (mineToCopy ? ' (' + mineToCopy + ')' : '') + '</button>' : '') + '</div>');
@@ -265,8 +269,8 @@
           }
           return '<article class="rp-card2' + (mine ? ' mine' : '') + '">' + head +
             '<ul class="rp-who">' + list.map((c) => '<li>' + roleIcon(c.role) + '<span class="rp-wn">' + esc(c.name) + '</span>' + dot(P(c.pid)) + '</li>').join('') +
-            (s.size - s.n ? '<li class="rp-open">' + plural(s.size - s.n, 'spot') + ' left</li>' : '') + '</ul>' +
-            (past ? '' : '<div class="rp-cardbtns">' + (mine ? '<button type="button" class="rp-btn" data-act="leave" data-id="' + r.id + '" data-k="lv' + r.id + '">Leave</button>' :
+            (s.size - s.n ? '<li class="rp-open' + (s.size - s.n < 3 ? ' few' : '') + '">' + openText(s) + '</li>' : '') + '</ul>' +
+            (past ? '' : '<div class="rp-cardbtns">' + (mine ? '<button type="button" class="rp-btn" data-act="leave" data-id="' + r.id + '" data-k="lv' + r.id + '">I can\u2019t make it</button>' :
               s.n < s.size ? '<button type="button" class="rp-btn go" data-act="join" data-id="' + r.id + '" data-k="jn' + r.id + '">Join</button>' : '<span class="rp-full">Full</span>') + '</div>') +
             '<div class="rp-cardfoot">' + tick + cx + '</div></article>';
         }).join('');
@@ -275,6 +279,12 @@
   }
 
   /* ---------- Availability ---------- */
+  const usualHere = () => !!S.usual && view.wk >= S.usual.wk; // the usual week reaches this week
+  function usualBox() {
+    const v = freeOf(view.wk, S.me), on = usualHere() && S.usual.v.every((x, i) => x === v[i]);
+    return '<label class="rp-keep rp-usual"><input type="checkbox" data-act="usual" data-k="usual"' + (on ? ' checked' : '') + '><span><b>This is my usual week</b><small>' +
+      (on ? 'These days are filled in every week. You can still change a single week.' : usualHere() ? 'You changed this week only. Tick this to use these days every week instead.' : 'Tick this to fill in these days every week.') + '</small></span></label>';
+  }
   function rAvail() {
     const mine = freeOf(view.wk, S.me);
     let h = weekNav() + '<h2 class="rp-h">When are you free, ' + esc(me().name) + '?</h2><p class="rp-help"><b>Show your friends which days you can play.</b> Tap a day: once for <b class="rp-y">free</b>, twice for <b class="rp-n">not free</b>, three times to clear it.</p>';
@@ -282,9 +292,9 @@
       const v = mine[i], note = noteOf(view.wk, S.me, i), st = v === 1 ? 'Free' : v === 0 ? 'Not free' : 'Not set';
       return '<div class="rp-dcol"><button type="button" class="rp-myday ' + (v === 1 ? 'yes' : v === 0 ? 'no' : 'unset') + '" aria-label="' + DAYS_LONG[i] + ' ' + fmtDay(dayDate(view.wk, i)) + ': ' + st + '. Tap to change" data-act="free" data-v="' + i + '" data-k="fr' + i + '">' +
         '<b>' + d + '</b><small>' + fmtDay(dayDate(view.wk, i)) + '</small><span class="rp-st">' + (v === 1 ? '<span class="rp-stico" aria-hidden="true">✓</span>Free' : v === 0 ? '<span class="rp-stico" aria-hidden="true">✕</span>Not free' : 'Not set') + '</span></button>' +
-        '<button type="button" class="rp-notebtn' + (note ? ' has' : '') + '" data-act="note" data-v="' + i + '" data-k="nt' + i + '" aria-label="' + (note ? 'Edit note for ' + DAYS_LONG[i] + ': ' + esc(note) : 'Add a note for ' + DAYS_LONG[i]) + '">' + NOTE_SVG + '<span>' + (note ? esc(note) : '+ Add note') + '</span></button></div>';
+        '<button type="button" class="rp-notebtn' + (note ? ' has' : '') + '" data-act="note" data-v="' + i + '" data-k="nt' + i + '" aria-label="' + (note ? 'Edit note for ' + DAYS_LONG[i] + (keepOn(i) ? ', every week: ' : ': ') + esc(note) : 'Add a note for ' + DAYS_LONG[i]) + '">' + NOTE_SVG + '<span>' + (note ? (keepOn(i) ? '\u21bb ' : '') + esc(note) : '+ Add note') + '</span></button></div>';
     }).join('') + '</div>';
-    h += '<div class="rp-row"><button type="button" class="rp-btn" data-act="allfree" data-k="allfree">I\u2019m free all week</button></div>';
+    h += '<div class="rp-row"><button type="button" class="rp-btn" data-act="allfree" data-k="allfree">I\u2019m free all week</button></div>' + (isPastWk(view.wk) ? '' : usualBox());
     h += '<h2 class="rp-h">Everyone</h2><div class="rp-scroll"><table class="rp-av"><caption class="rp-vh">Who is free, ' + weekLabel(view.wk) + '</caption><thead><tr><th scope="col"><span class="rp-vh">Player</span></th>' +
       DAYS.map((d) => '<th scope="col">' + d + '</th>').join('') + '</tr></thead><tbody>' +
       S.players.filter((p) => shareGroup(p.id)).map((p) => '<tr' + (p.id === S.me ? ' class="me"' : '') + '><th scope="row">' + dot(p) + '<span class="rp-pn">' + esc(p.name) + '</span></th>' + freeOf(view.wk, p.id).map((v, i) => {
@@ -448,6 +458,7 @@
         '<p class="rp-gcount2"><b>' + n + ' of ' + size + '</b> ' + (full ? '· Full' : '· ' + plural(size - n, 'spot') + ' open') +
         ' <span class="rp-cnt sup">' + roleIcon('sup') + sup + '/' + size / 4 + '<span class="rp-vh"> supports</span></span><span class="rp-cnt dps">' + roleIcon('dps') + (n - sup) + '/' + (size - size / 4) + '<span class="rp-vh"> DPS</span></span></p>' +
         parties(g) +
+        '<button type="button" class="rp-dcbtn' + (g.discord ? ' on' : '') + '" data-act="discord" data-id="' + g.id + '" data-k="dc' + g.id + '">' + DISCORD + '<span>Discord reminders</span><b>' + (g.discord ? 'On' : 'Off') + '</b></button>' +
         '<div class="rp-cardbtns">' + (full ? '' : '<button type="button" class="rp-btn invite" data-act="invite" data-id="' + g.id + '" data-k="iv' + g.id + '">Copy invite link</button>') +
         (full ? '' : '<button type="button" class="rp-link" data-act="newlink" data-id="' + g.id + '" data-k="nl' + g.id + '" title="Makes a new invite link. The old one stops working.">New link</button>') +
         '<button type="button" class="rp-link" data-act="leavegroup" data-id="' + g.id + '" data-k="lg' + g.id + '">Leave group</button></div></section>';
@@ -491,18 +502,18 @@
   }
   function closeDlg() { if (dlg.open) dlg.close(); }
   dlg.addEventListener('cancel', (e) => { if (raidOpen && (lift || (drag && drag.on))) { e.preventDefault(); lift = null; dragStop(false); drawRaid(); } }); // Escape first puts the player back
-  dlg.addEventListener('close', () => { if (dlg.open) return; confirmFn = null; raidOpen = null; lift = null; dlg.innerHTML = ''; const k = dlgReturn && dlgReturn.dataset && dlgReturn.dataset.k; render(); const el = k && root.querySelector('[data-k="' + CSS.escape(k) + '"]'); if (el) el.focus(); });
+  dlg.addEventListener('close', () => { if (dlg.open) return; moving = null; confirmFn = null; raidOpen = null; lift = null; dlg.innerHTML = ''; const k = dlgReturn && dlgReturn.dataset && dlgReturn.dataset.k; render(); const el = k && root.querySelector('[data-k="' + CSS.escape(k) + '"]'); if (el) el.focus(); });
   dlg.addEventListener('click', (e) => { if (e.target === dlg) closeDlg(); });
   const dHead = (t) => '<div class="rp-dhead"><h2 id="rp-dlg-title">' + t + '</h2><button type="button" class="rp-x" data-act="close" aria-label="Close">×</button></div>';
 
-  let planDraft = null;
+  let planDraft = null, moving = null; // moving = the raid that gets another day or time
   /* Best day: who is free, from the Availability tab */
-  const planPeople = () => { const g = planDraft.group && G(planDraft.group); return g ? gMembers(g).map((m) => P(m.p)).filter(Boolean) : S.players.filter((p) => shareGroup(p.id)); };
+  const planPeople = () => { if (moving) { const r = S.raids.find((x) => x.id === moving.id), on = r ? r.who.map(C).filter(Boolean).map((c) => P(c.pid)).filter(Boolean) : []; if (on.length) return on; } const d = moving || planDraft, g = d.group && G(d.group); return g ? gMembers(g).map((m) => P(m.p)).filter(Boolean) : S.players.filter((p) => shareGroup(p.id)); };
   const freeOn = (i) => { const o = { yes: [], no: [], ask: [] }; planPeople().forEach((p) => { const v = freeOf(view.wk, p.id)[i]; o[v === 1 ? 'yes' : v === 0 ? 'no' : 'ask'].push(p.id === S.me ? 'You' : p.name); }); return o; };
   const firstDay = () => Math.max(0, wkOffset(view.wk) === 0 ? todayIdx(view.wk) : 0);
   function bestDay() { let b = -1, n = 0; for (let i = firstDay(); i < 7; i++) { const f = freeOn(i), v = f.yes.length * 100 - f.no.length; if (f.yes.length && v > n) { n = v; b = i; } } return b; }
   function dayPick() {
-    const d = planDraft, b = bestDay(), all = planPeople().length, f = freeOn(d.day), join = (l) => l.map(esc).join(', ');
+    const d = moving || planDraft, b = bestDay(), all = planPeople().length, f = freeOn(d.day), join = (l) => l.map(esc).join(', ');
     return '<div class="rp-seg days">' + DAYS.map((x, i) => { const n = freeOn(i).yes.length, old = i < firstDay();
       return '<label' + (i === b ? ' class="best"' : old ? ' class="over"' : '') + ' title="' + fmtDay(dayDate(view.wk, i)) + '"><input type="radio" name="day" value="' + i + '"' + (i === d.day ? ' checked' : '') + ' data-dl="day"><span>' + x + '<small>' + (old ? 'over' : n + '/' + all + '<i> free</i>') + '</small></span></label>'; }).join('') + '</div>' +
       '<div class="rp-best">' + (b < 0 ? '<p>Nobody has filled in Availability for this week yet.</p>' :
@@ -534,8 +545,17 @@
       '<span class="rp-wn">' + esc(c.name) + (why ? ' <em>' + why + '</em>' : ' <small>' + c.ilvl + '</small>') + '</span>' + dot(P(c.pid)) + '<span class="rp-pn">' + esc(P(c.pid).name) + '</span></li>').join('') + '</ul>';
   }
   function redrawDays() { const s = dlg.querySelector('.rp-dayset'); s.innerHTML = '<legend>Day</legend>' + dayPick(); s.querySelector('input:checked').focus(); }
+  function whenDialog(r) {
+    moving = { id: r.id, day: r.day, time: r.time, group: r.group };
+    openDlg(dHead('Move ' + raidTitle(r)) + '<p class="rp-dsub">Now: ' + DAYS_LONG[r.day] + ' ' + fmtDay(dayDate(r.wk, r.day)) + ', ' + r.time + '. Everyone stays in the raid.</p><form class="rp-dform" data-act="savewhen" data-id="' + r.id + '">' +
+      '<fieldset class="rp-dayset"><legend>Day</legend>' + dayPick() + '</fieldset>' +
+      '<label>Start time <span class="rp-hint">(server time)</span><input type="time" name="time" value="' + r.time + '" step="900" required data-dl="time"></label>' +
+      '<div class="rp-row"><button type="submit" class="rp-btn go">Move raid</button><button type="button" class="rp-btn" data-act="show" data-id="' + r.id + '">Back</button></div></form>');
+    dlg.querySelector('[name="day"]:checked').focus();
+  }
   function planDialog(day) {
-    if (!planDraft) planDraft = { raid: 'kazeros', diff: 'Hard', day, time: '20:00', group: (myGroups()[0] || {}).id || '', go: 'all' };
+    moving = null;
+    if (!planDraft) planDraft = { raid: 'kazeros', diff: 'Hard', day, time: '20:00', group: (myGroups()[0] || {}).id || '', go: 'all', rep: false };
     const d = planDraft, R = RAID[d.raid];
     if (!R.d[d.diff]) d.diff = Object.keys(R.d)[0];
     openDlg(dHead('Plan a raid') + '<form class="rp-dform" data-act="doplan">' +
@@ -544,8 +564,36 @@
       '<fieldset><legend>Difficulty</legend><div class="rp-seg">' + Object.keys(R.d).map((k) => '<label><input type="radio" name="diff" value="' + k + '"' + (k === d.diff ? ' checked' : '') + ' data-dl="diff"><span>' + k + '<small>' + R.d[k] + '+</small></span></label>').join('') + '</div></fieldset>' +
       '<fieldset class="rp-dayset"><legend>Day</legend>' + dayPick() + '</fieldset>' +
       '<label>Start time <span class="rp-hint">(server time)</span><input type="time" name="time" value="' + d.time + '" step="900" required data-dl="time"></label>' +
+      '<label class="rp-keep"><input type="checkbox" name="rep" data-dl="rep"' + (d.rep ? ' checked' : '') + '><span><b>Repeat every week</b><small>It is planned again each week until you stop it.</small></span></label>' +
       '<div class="rp-planteam">' + planTeam() + '</div>' +
       '<div class="rp-row"><button type="submit" class="rp-btn go">Plan raid</button><button type="button" class="rp-btn" data-act="close">Cancel</button></div></form>');
+  }
+  // Friends who could fill a spot: they still need the raid, can enter it and did not say "not free". One character each.
+  function standIns(r, without) {
+    const s = spots(r), k = r.raid, booked = bookedFor(r.wk, k), inIt = new Set(r.who.map((x) => C(x) && C(x).pid)); if (without) s[without.role]--;
+    const free = (p) => freeOf(r.wk, p)[r.day], wants = (c) => weeklyOf(c).includes(k), best = new Map();
+    S.chars.filter((c) => c.pid !== S.me && shareGroup(c.pid) && P(c.pid) && !inIt.has(c.pid) && free(c.pid) !== 0 && !whyNot(c, k, r.diff, booked, s, r.wk))
+      .sort((a, b) => wants(b) - wants(a) || b.ilvl - a.ilvl).forEach((c) => { if (!best.has(c.pid)) best.set(c.pid, c); });
+    return [...best.values()].sort((a, b) => (free(b.pid) === 1) - (free(a.pid) === 1)).slice(0, 5).map((c) => ({ c, free: free(c.pid) === 1 }));
+  }
+  const standRow = ({ c, free }, r, a, word) => '<li><button type="button" class="rp-jc rp-stand" data-act="' + a + '" data-id="' + r.id + '" data-v="' + c.id + '" data-k="si' + r.id + c.id + '">' + classIcon(c.cls, 34) +
+    '<span class="rp-cn"><b>' + esc(P(c.pid).name) + '</b><small>' + roleIcon(c.role) + esc(c.name) + ' \u00b7 ' + c.ilvl + '</small><em class="' + (free ? 'yes' : 'ask') + '">' + (free ? '\u2713 Free on ' + DAYS_LONG[r.day] : 'Availability not set') + '</em></span><span class="rp-addit">' + word + '</span></button></li>';
+  function cantDialog(r) {
+    const mine = r.who.map(C).find((c) => c && c.pid === S.me), l = mine ? standIns(r, mine) : [];
+    openDlg(dHead('Can\u2019t make it?') + '<p class="rp-dsub">' + raidTitle(r) + ', ' + DAYS_LONG[r.day] + ' ' + r.time + '. ' + (l.length ? 'Pick a friend to take your spot, or just open it.' : 'Your spot opens up, and everyone sees that someone is needed.') + '</p>' +
+      (l.length ? '<h3 class="rp-sih">Friends who still need this raid</h3><ul class="rp-jlist">' + l.map((x) => standRow(x, r, 'doleave', 'Swap in')).join('') + '</ul>' : '') +
+      '<div class="rp-row"><button type="button" class="rp-btn go" data-act="doleave" data-id="' + r.id + '">Just open my spot</button><button type="button" class="rp-btn" data-act="close">I\u2019m still going</button></div>');
+    dlg.querySelector('.rp-x').focus();
+  }
+  function needBox(r) { // in the raid pop-up: who is missing, and who could come
+    const s = spots(r); if (r.st || isPastWk(r.wk) || !s.n || s.n >= s.size) return '';
+    const l = canTick(r) ? standIns(r) : [];
+    return '<div class="rp-needbox"><p><b>' + openText(s) + '</b>' + (l.length ? ' Friends who still need this raid:' : '') + '</p>' + (l.length ? '<ul class="rp-jlist">' + l.map((x) => standRow(x, r, 'standin', '+ Add')).join('') + '</ul>' : '') + '</div>';
+  }
+  function repBox(r) {
+    if (r.st || isPastWk(r.wk) || !canTick(r)) return '';
+    const g = r.group && G(r.group), all = g && r.who.length > 1;
+    return '<div class="rp-reprow"><p><b>' + (r.rep ? '\u21bb Repeats every week' : 'Same raid every week?') + '</b><small>' + (r.rep ? 'It is already planned for the coming weeks.' : all ? 'Plans it every week with everyone in ' + esc(g.name) + '.' : 'Plans it every week. Friends join again each week.') + '</small></p><button type="button" class="rp-btn" data-act="repeat" data-id="' + r.id + '" data-k="rp' + r.id + '">' + (r.rep ? 'Stop repeating' : 'Repeat every week') + '</button></div>';
   }
   function joinDialog(r, justMade) {
     const mil = RAID[r.raid].d[r.diff], s = spots(r);
@@ -562,19 +610,21 @@
       (notInGroup ? '<p class="rp-warnline">This raid is for ' + esc(g.name) + '. You are not in that group.</p>' : '<ul class="rp-jlist">' + (opts || '<li class="rp-empty">Add characters on the Rosters tab first.</li>') + '</ul>') +
       '<div class="rp-row"><button type="button" class="rp-btn" data-act="close">' + (justMade ? 'I\u2019m not going myself' : 'Cancel') + '</button></div>');
   }
+  const keepOn = (i) => { const from = (S.keep || {})[i]; return !!from && view.wk >= from; }; // this day's note comes back every week
   function setNote(wk, i, text) {
     ((S.notes[wk] = S.notes[wk] || {})[S.me] = (S.notes[wk][S.me] || Array(7).fill(null)).slice())[i] = text || null;
   }
-  function saveNote(i, text) {
-    const wk = view.wk, old = noteOf(wk, S.me, i), put = (t) => ({ now: () => setNote(wk, i, t) });
+  function saveNote(i, text, keep) {
+    const wk = view.wk, old = noteOf(wk, S.me, i), was = keepOn(i), put = (t) => ({ now: () => setNote(wk, i, t) });
     setNote(wk, i, text); dlgReturn = null; closeDlg(); focusK('nt' + i);
-    act('note', { wk, day: i, note: text }, { msg: text ? 'Note saved.' : 'Note removed.', undo: () => act('note', { wk, day: i, note: old }, { ...put(old), msg: 'Undone.' }) });
+    act('note', { wk, day: i, note: text, keep: keep ? 1 : 0 }, { msg: !text ? 'Note removed.' : keep ? 'Note saved for every ' + DAYS_LONG[i] + '.' : 'Note saved.', undo: () => act('note', { wk, day: i, note: old, keep: was ? 1 : 0 }, { ...put(old), msg: 'Undone.' }) });
   }
   function noteDialog(i) {
     const n = noteOf(view.wk, S.me, i);
     openDlg(dHead('Note for ' + DAYS_LONG[i] + ' ' + fmtDay(dayDate(view.wk, i))) + '<form class="rp-dform" data-act="savenote" data-v="' + i + '">' +
       '<label>Your note <span class="rp-hint">(everyone in your groups can see it)</span><textarea name="note" maxlength="200" rows="3" placeholder="e.g. Can only start after 21:00">' + esc(n) + '</textarea></label>' +
       '<p class="rp-count200" aria-live="polite"><span>' + n.length + '</span>/200</p>' +
+      '<label class="rp-keep"><input type="checkbox" name="keep"' + (keepOn(i) ? ' checked' : '') + '><span><b>Keep this note every week</b><small>It shows on every ' + DAYS_LONG[i] + ' until you untick this.</small></span></label>' +
       '<div class="rp-row"><button type="submit" class="rp-btn go">Save note</button>' + (n ? '<button type="button" class="rp-btn" data-act="delnote" data-v="' + i + '">Remove note</button>' : '') + '<button type="button" class="rp-btn" data-act="close">Cancel</button></div></form>');
     const ta = dlg.querySelector('textarea'); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
   }
@@ -612,7 +662,7 @@
       '<div class="rp-row"><button type="submit" class="rp-btn go">Save</button><button type="button" class="rp-btn" data-act="close">Cancel</button></div></form>');
     const i = dlg.querySelector('input'); i.focus(); i.select();
   }
-  const PRIVACY = '<p>We keep your Discord ID and name, plus what you type here: characters, groups, raids, free days and notes. People in your groups can see those. We never get your email, password or messages.</p>' +
+  const PRIVACY = '<p>We keep your Discord ID and name, plus what you type here: characters, groups, raids, free days and notes. If you turn on Discord reminders, we also keep the link to that channel, and nobody can see it. People in your groups can see those. We never get your email, password or messages.</p>' +
     '<p>It is stored with Cloudflare and used only to run this planner. Past weeks are deleted after about a month. One cookie keeps you logged in for 90 days.</p>';
   function accountDialog() {
     openDlg(dHead('Your account') + '<form class="rp-dform" data-act="setname"><label>Name your friends see<input name="name" required maxlength="20" autocomplete="off" value="' + esc(me().name) + '"></label>' +
@@ -640,7 +690,23 @@
     } catch (e) { if (e.down) { if (!quiet) fail(e); return; } if (e.out) { fail(e); return; } if (e.status === 404) setPending(''); render(); if (!quiet) toast(e.message); }
   }
   let raidOpen = null; // the raid shown in the pop-up
+  /* Discord reminders: a webhook link of the group's own channel. The link is sent once and never comes back to the page. */
+  const ZONES = [['eu', 'Europe', 'Europe/Berlin'], ['nae', 'NA East', 'America/New_York'], ['naw', 'NA West', 'America/Los_Angeles']];
+  const clock = (z) => new Intl.DateTimeFormat('en-GB', { timeZone: z, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date());
+  const dcMsg = (title, lines) => '<div class="rp-dcmsg"><div><b>Paragon Raid Planner</b> <small>APP</small><div class="rp-dcembed"><b>' + title + '</b>' + lines.map((l) => '<span>' + l + '</span>').join('') + '</div></div></div>';
+  function discordDialog(g) {
+    const on = g.discord, size = gSize(g), n = size === 4 ? 'Serca' : 'Kazeros';
+    const box = (k, t) => '<label class="rp-keep"><input type="checkbox" name="' + k + '"' + (!on || on[k] ? ' checked' : '') + '><span><b>' + t + '</b></span></label>';
+    openDlg(dHead('Discord reminders') + '<p class="rp-dsub">Posts in a channel of your own Discord server, for <b>' + esc(g.name) + '</b>. Only one person has to set it up.</p><form class="rp-dform" data-act="savediscord" data-id="' + g.id + '">' +
+      (on ? '' : '<ol class="rp-steps"><li>In Discord, open <b>Edit Channel</b>, then <b>Integrations</b>, then <b>Webhooks</b>.</li><li>Tap <b>New Webhook</b>, then <b>Copy Webhook URL</b>.</li><li>Paste it here.</li></ol><label>Channel link<input name="hook" type="password" required maxlength="250" autocomplete="off" spellcheck="false" placeholder="https://discord.com/api/webhooks/..."></label>') +
+      '<label>Your Lost Ark server<select name="tz">' + ZONES.map(([k, t, z]) => '<option value="' + k + '"' + (on && on.tz === k ? ' selected' : '') + '>' + t + ' (now ' + clock(z) + ')</option>').join('') + '</select></label>' +
+      '<fieldset class="rp-dcopts"><legend>When should it post?</legend>' + box('new', 'When a raid is planned') + box('soon', '30 minutes before it starts') + '</fieldset>' +
+      '<div class="rp-dcprev"><p>What your friends see</p>' + dcMsg(n + ' Hard', ['Sunday, 20:00 server time', esc(g.name) + ' \u00b7 ' + (size - 1) + ' of ' + size + ' going', 'Still open: 1 DPS']) + dcMsg(n + ' Hard starts in 30 minutes', [esc(g.name) + ' \u00b7 ' + (size - 1) + ' of ' + size + ' going', 'Still open: 1 DPS']) + '</div>' +
+      '<div class="rp-row"><button type="submit" class="rp-btn go">' + (on ? 'Save' : 'Turn on') + '</button>' + (on ? '<button type="button" class="rp-btn" data-act="discordoff" data-id="' + g.id + '">Turn off</button>' : '') + '<button type="button" class="rp-btn" data-act="close">Cancel</button></div></form>');
+    dlg.querySelector('.rp-x').focus(); dlg.scrollTop = 0;
+  }
   function showDialog(r) {
+    moving = null;
     openDlg(dHead(raidTitle(r)) + '<div class="rp-rbody"></div><p class="rp-vh rp-said" role="status"></p><div class="rp-row">' +
       (view.tab === 'planner' ? '' : '<button type="button" class="rp-btn go" data-act="toplanner">Open in Raid planner</button>') + '<button type="button" class="rp-btn" data-act="close">Close</button></div>');
     dlg.classList.add('raid'); raidOpen = r.id; drawRaid(); dlg.querySelector('.rp-x').focus(); dlg.scrollTop = 0;
@@ -649,9 +715,9 @@
     if (!raidOpen || !dlg.open || (drag && drag.on)) { if (drag && drag.on) drag.late = true; return; }
     const r = S.raids.find((x) => x.id === raidOpen); if (!r) { lift = null; closeDlg(); toast('That raid is gone.'); return; }
     const g = r.group && G(r.group), t = raidTeam(r), fixed = !canTick(r) || !!r.st || isPastWk(r.wk) || !r.who.length, k = document.activeElement && dlg.contains(document.activeElement) && document.activeElement.dataset.k;
-    dlg.querySelector('.rp-rbody').innerHTML = '<p class="rp-dsub">' + DAYS_LONG[r.day] + ' ' + fmtDay(dayDate(r.wk, r.day)) + ', ' + r.time + '</p><div class="rp-rmeta">' + gLine(g, r) + countLine(r) + '</div>' +
+    dlg.querySelector('.rp-rbody').innerHTML = '<p class="rp-dsub">' + DAYS_LONG[r.day] + ' ' + fmtDay(dayDate(r.wk, r.day)) + ', ' + r.time + (canTick(r) && !r.st && !isPastWk(r.wk) ? ' <button type="button" class="rp-link rp-when" data-act="when" data-id="' + r.id + '" data-k="wh' + r.id + '">Change day or time</button>' : '') + '</p><div class="rp-rmeta">' + gLine(g, r) + countLine(r) + '</div>' +
       (r.st === 'done' ? '<p class="rp-closed"><span class="rp-st-done">\u2713 Completed</span></p>' : r.st === 'cancelled' ? '<p class="rp-closed"><span class="rp-st-cx">Cancelled</span></p>' : '') +
-      parties(t, { raid: true, fixed }) + (fixed ? '' : '<p class="rp-hint2">' + (t.slots.length === 8 ? 'Drag people to change their spot or party.' : 'Drag people to change their spot.') + '</p>');
+      parties(t, { raid: true, fixed }) + (fixed ? '' : '<p class="rp-hint2">' + (t.slots.length === 8 ? 'Drag people to change their spot or party.' : 'Drag people to change their spot.') + '</p>') + needBox(r) + repBox(r);
     if (k) focusK(k);
   }
 
@@ -697,7 +763,7 @@
     if (!b) return;
     const a = b.dataset.act, id = b.dataset.id, v = b.dataset.v;
     const r = id && S && S.raids.find((x) => x.id === id), rn = r && RAID[r.raid].n + ' ' + r.diff;
-    if (['show', 'join', 'dojoin', 'leave', 'cancel', 'uncancel'].includes(a) && !r) { closeDlg(); toast('That raid is gone.'); refresh(true); return; }
+    if (['show', 'when', 'join', 'dojoin', 'leave', 'cancel', 'uncancel'].includes(a) && !r) { closeDlg(); toast('That raid is gone.'); refresh(true); return; }
     if (['invite', 'newlink', 'leavegroup', 'kick', 'rename', 'swap', 'doswap'].includes(a) && !G(id)) { closeDlg(); toast('You are not in that group any more.'); refresh(true); return; }
     switch (a) {
       case 'undo': { const f = undoFn; undoFn = null; tEl.classList.remove('on'); if (f) f(); return; }
@@ -725,14 +791,22 @@
       case 'wknow': view.wk = startWeek(); render(); { const b = root.querySelector('[data-k="wk1"]'); if (b) b.focus(); } return;
       case 'show': showDialog(r); return;
       case 'toplanner': dlgReturn = null; closeDlg(); setTab('planner'); return;
-      case 'usebest': planDraft.day = +v; redrawDays(); return;
+      case 'when': whenDialog(r); return;
+      case 'usebest': (moving || planDraft).day = +v; redrawDays(); return;
+      case 'discord': discordDialog(G(id)); return;
+      case 'discordoff': act('discord', { id, on: 0 }, { btn: b, then: () => { doneDlg('dc' + id); toast('Discord reminders are off for ' + G(id).name + '.'); } }); return;
       case 'plan': planDraft = null; planDialog(+v); return;
       case 'join': joinDialog(r); return;
       case 'dojoin': act('join', { id, char: v }, { btn: b, then: () => { doneDlg('lv' + id); toast(C(v).name + ' joined ' + rn + ' on ' + DAYS_LONG[r.day] + '.', () => act('leave', { id }, { msg: 'Undone.' })); } }); return;
-      case 'leave': {
-        const cid = r.who.find((x) => C(x) && C(x).pid === S.me);
-        act('leave', { id }, { btn: b, msg: 'You left ' + rn + '.', undo: () => act('join', { id, char: cid }, { msg: 'Undone.' }), then: () => focusK('jn' + id) }); return;
+      case 'leave': cantDialog(r); return;
+      case 'doleave': {
+        const cid = r.who.find((x) => C(x) && C(x).pid === S.me), who = v && P(C(v).pid).name;
+        act('leave', { id, ...(v ? { sub: v } : {}) }, { btn: b, then: () => { doneDlg('jn' + id, 'op' + id); if (v) toast(who + ' takes your spot in ' + rn + '. Let them know!'); else toast('You left ' + rn + '. Your spot is open.', () => act('join', { id, char: cid }, { msg: 'Undone.' })); } }); return;
       }
+      case 'standin': { const c = C(v), n = P(c.pid).name; act('standin', { id, char: v }, { btn: b, then: () => { drawRaid(); const x = dlg.querySelector('.rp-x'); if (x) x.focus(); toast('Added ' + n + ' to ' + rn + '. Let them know!', () => act('standin', { id, char: v, off: 1 }, { msg: 'Undone.' })); } }); return; }
+      case 'repeat':
+        if (!r.rep) { act('repeat', { id, on: 1 }, { btn: b, then: () => { drawRaid(); focusK('rp' + id); toast(rn + ' now repeats every week.'); } }); return; }
+        askSure('Stop repeating ' + rn + '?', 'This raid stays. The ones in later weeks are removed.', 'Stop repeating', (btn) => act('repeat', { id, on: 0 }, { btn, then: () => { doneDlg('sh' + id, 'op' + id); toast(rn + ' no longer repeats.'); } })); return;
       case 'cancel': setSt(r, 'cancelled', rn + ' cancelled.'); focusK('ux' + id); return;
       case 'uncancel': setSt(r, null, rn + ' is back on.'); focusK('cx' + id); return;
       case 'copyweek': {
@@ -800,12 +874,18 @@
   });
   root.addEventListener('change', (e) => {
     const t = e.target;
+    if (t.dataset.act === 'usual') {
+      const v = freeOf(view.wk, S.me).slice(), on = t.checked;
+      if (on && v.every((x) => x === null)) { t.checked = false; toast('Tap your free days first, then tick this.'); return; }
+      act('usual', { wk: view.wk, on: on ? 1 : 0, v }, { msg: on ? 'Saved. These days are now filled in every week.' : 'Turned off. Later weeks are empty again.' }); return;
+    }
     if (t.dataset.act === 'done') {
       const r = S.raids.find((x) => x.id === t.dataset.id); if (!r) return;
       setSt(r, t.checked ? 'done' : null, RAID[r.raid].n + ' ' + r.diff + (t.checked ? ' marked as done.' : ' is open again.')); return;
     }
+    if (t.dataset.dl && moving) { const k = t.dataset.dl; moving[k] = k === 'day' ? +t.value : t.value; if (k === 'day') redrawDays(); return; }
     if (t.dataset.dl && planDraft) { // plan form keeps its choices; changing the raid refreshes the difficulty buttons
-      const k = t.dataset.dl; planDraft[k] = k === 'day' ? +t.value : t.value;
+      const k = t.dataset.dl; planDraft[k] = k === 'day' ? +t.value : k === 'rep' ? t.checked : t.value;
       if (k === 'day') { redrawDays(); return; }
       if (k === 'group') { planDialog(planDraft.day); return; }
       if (k === 'raid') planDialog(planDraft.day);
@@ -845,11 +925,19 @@
       act('setname', { name: fd.get('name') }, { btn, then: () => { doneDlg('acct'); toast('Your friends now see you as ' + me().name + '.'); } });
     } else if (f.dataset.act === 'doplan') {
       const d = planDraft;
-      act('plan', { wk: view.wk, day: d.day, time: d.time || '20:00', raid: d.raid, diff: d.diff, group: d.group || null, ...(d.group && d.go === 'all' ? { all: 1 } : {}) }, { btn, then: (j) => {
+      act('plan', { wk: view.wk, day: d.day, time: d.time || '20:00', raid: d.raid, diff: d.diff, group: d.group || null, ...(d.group && d.go === 'all' ? { all: 1 } : {}), ...(d.rep ? { rep: 1 } : {}) }, { btn, then: (j) => {
         planDraft = null; const r = S.raids.find((x) => x.id === j.res.id), n = j.res.added;
-        if (r && n) { doneDlg('lv' + r.id, 'jn' + r.id); toast('Planned ' + RAID[r.raid].n + ' ' + r.diff + ' for ' + DAYS_LONG[r.day] + '. ' + (n === j.res.of ? 'Everyone in ' + G(r.group).name + ' is in.' : n + ' of ' + j.res.of + ' from ' + G(r.group).name + ' are in.')); }
+        if (r && n) { doneDlg('lv' + r.id, 'jn' + r.id); toast('Planned ' + RAID[r.raid].n + ' ' + r.diff + ' for ' + DAYS_LONG[r.day] + '. ' + (n === j.res.of ? 'Everyone in ' + G(r.group).name + ' is in.' : n + ' of ' + j.res.of + ' from ' + G(r.group).name + ' are in.') + (r.rep ? ' It repeats every week.' : '')); }
         else if (r) { render(); joinDialog(r, true); } else closeDlg();
       } });
+    } else if (f.dataset.act === 'savewhen') {
+      const r = moving && S.raids.find((x) => x.id === moving.id); if (!r) { closeDlg(); toast('That raid is gone.'); return; }
+      const id = r.id, old = { id, day: r.day, time: r.time }, to = { id, day: moving.day, time: moving.time || r.time };
+      if (to.day === old.day && to.time === old.time) { closeDlg(); return; }
+      act('when', to, { btn, then: () => { doneDlg('sh' + id, 'op' + id); toast(RAID[r.raid].n + ' ' + r.diff + ' is now on ' + DAYS_LONG[to.day] + ' at ' + to.time + '.', () => act('when', old, { msg: 'Undone.' })); } });
+    } else if (f.dataset.act === 'savediscord') {
+      const id = f.dataset.id, had = !!(G(id) && G(id).discord);
+      act('discord', { id, on: 1, new: fd.get('new') ? 1 : 0, soon: fd.get('soon') ? 1 : 0, tz: fd.get('tz'), ...(fd.get('hook') ? { hook: String(fd.get('hook')).trim() } : {}) }, { btn, then: () => { doneDlg('dc' + id); toast(had ? 'Saved.' : 'Discord reminders are on. Check your channel for the first message.'); } });
     } else if (f.dataset.act === 'newgroup') {
       const name = String(fd.get('gname') || '').trim();
       if (!name) { toast('Give the group a name.'); return; }
@@ -861,7 +949,7 @@
     } else if (f.dataset.act === 'rename') {
       const g = G(f.dataset.id), name = String(fd.get('gname') || '').trim(); if (!g || !name) return;
       const old = g.name; act('rename', { id: g.id, name }, { btn, then: () => { doneDlg('rn' + g.id); toast(old + ' is now called ' + name + '.', () => act('rename', { id: g.id, name: old }, { msg: 'Undone.' })); } });
-    } else if (f.dataset.act === 'savenote') saveNote(+f.dataset.v, String(fd.get('note') || '').replace(/\s+/g, ' ').trim().slice(0, 200));
+    } else if (f.dataset.act === 'savenote') saveNote(+f.dataset.v, String(fd.get('note') || '').replace(/\s+/g, ' ').trim().slice(0, 200), !!fd.get('keep'));
   });
   head.addEventListener('keydown', (e) => {
     const t = e.target.closest('[role="tab"]');
