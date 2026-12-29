@@ -29,7 +29,7 @@
 <link rel="manifest" href="/site.webmanifest">
 <style>@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }</style>
 <link rel="preload" href="/assets/inter.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/assets/site.css?v=1bdc0b6e">
+<link rel="stylesheet" href="/assets/site.css?v=d1669c82">
 <script type="speculationrules">{"prefetch":[{"where":{"href_matches":"/*"},"eagerness":"moderate"}]}</script>
 <script>/* old #links (loapowerguide.com/#honing) go to the real page */(function(){var m=location.hash.match(/^#([a-z]+)(?:\/([\w-]+))?$/),P={"home": "/", "auction": "/auction-calculator/", "ssb": "/ssb-calculator/", "bluntthorn": "/blunt-thorn-calculator/", "honing": "/honing-calculator/", "accessories": "/accessories/", "arkgrid": "/ark-grid/", "bracelets": "/bracelets/", "positional": "/positional-attack/", "buffpriority": "/buff-icon-priority/", "synergy": "/synergy/", "paradise": "/paradise/", "resources": "/resources/", "raids": "/raid-planner/"};if(m&&P[m[1]]&&m[1]!=='home')location.replace(P[m[1]]+location.search+(m[2]?'#'+m[2]:''));})();</script>
 </head>
@@ -114,8 +114,35 @@
         <h2 class="section-head-dot c-teal">Updates</h2>
         <button type="button" class="calc-btn updates-toggle" id="updates-toggle" aria-controls="updates-list" aria-expanded="false" hidden>View all updates</button>
       </div>
-      <p class="updates-meta">Last updated: 15 November 2026</p>
+      <p class="updates-meta">Last updated: 29 December 2026</p>
       <ul id="updates-list">
+        <li><time datetime="2026-12-29">29 Dec 2026</time><div class="upd-big">
+          <h3>New: Raid Planner</h3>
+          <p>Plan your weekly raids with your friends right here on the site. See who is free, who is going and which character they are bringing.</p>
+          <p class="upd-go"><a class="goto-link" href="/raid-planner/">Open the Raid Planner &rarr;</a></p>
+          <div class="upd-cols">
+            <div><h4>What&rsquo;s new</h4>
+              <ul>
+                <li><b>Week:</b> an overview of every raid planned for this week and future weeks. Tap a raid to see who is going.</li>
+                <li><b>Raid planner:</b> set up raids, join them with your characters, and mark them as done or cancel them. You can also copy your raids to next week with one button.</li>
+                <li><b>Availability:</b> show which days you can play and leave a note, such as &ldquo;after 21:00&rdquo;. You can also see your friends&rsquo; days and notes.</li>
+                <li><b>Rosters:</b> all your characters with their class, item level and role. Use the star to mark your main.</li>
+                <li><b>Groups:</b> create 4-man or 8-man groups and invite your friends with a link. Drag people to a different spot, or swap your own character for another one.</li>
+                <li><b>Help:</b> the (i) icon next to your name explains every tab.</li>
+              </ul></div>
+            <div><h4>How to use it</h4>
+              <ol>
+                <li>Open <b>Raids</b> in the menu (on a phone, tap <b>More</b> first) and log in with Discord.</li>
+                <li>Add your characters on <b>Rosters</b>.</li>
+                <li>On <b>Groups</b>, make a group, press <b>Copy invite link</b> and send the link to your friends.</li>
+                <li>Your friends open the link, log in and choose a character. If they don&rsquo;t have one yet, they can add it right there.</li>
+                <li>On <b>Availability</b>, tap a day once if you are free, or twice if you are not.</li>
+                <li>On <b>Raid planner</b>, tap <b>+ Plan a raid</b> on the day you want, then pick a time, a raid and a group. Everyone who wants to go then taps <b>Join</b>.</li>
+                <li>When the raid is finished, tick <b>Done</b>.</li>
+              </ol></div>
+          </div>
+          <p>Invite links work for 7 days. We only keep your Discord ID, your name and what you enter in the planner. You can delete all of it at any time.</p>
+        </div></li>
         <li><time datetime="2026-11-15">15 Nov 2026</time><span>Honing Calculator: new live item level counter next to &ldquo;Tap the level you want&rdquo;. It shows your item level now, your item level after honing and how much you gain, with a progress bar up to the maximum. On a computer, hover over any level number to see that piece&rsquo;s item level at that level.</span></li>
         <li><time datetime="2026-11-11">11 Nov 2026</time><span>New Honing Calculator on the Calculators tab. It covers T4 honing (1590+), T4 Upper honing (Serca, with Vambrace) and Advanced honing (+1 to +40). Tap the levels you have and the levels you want, and it shows the gold cost, lucky and unlucky outcomes, a bill for every step and the materials you need. You can enter what you own and today&rsquo;s prices, and tick breaths, books, scrolls and Express Event. Everything is saved on this device.</span></li>
         <li><time datetime="2026-11-11">11 Nov 2026</time><span>Accessories tab: all damage values are now based on Korean community research. A new Support buffs switch shows the values with or without a support in your party, and the combo tables and the Accessory Calculator update to match. A new &ldquo;How these values are calculated&rdquo; section explains the numbers.</span></li>
@@ -140,7 +167,7 @@
   </section>
 
 </main>
-<footer class="site-footer">Last updated 2 November 2026 · Paragon (Lost Ark Power Guide) is a fan-made reference. Lost Ark and its related names are trademarks of their respective owners.<br>Spotted a wrong number or a bug? <button type="button" class="link-btn" id="report-open">Report a mistake</button></footer>
+<footer class="site-footer">Last updated 29 December 2026 · Paragon (Lost Ark Power Guide) is a fan-made reference. Lost Ark and its related names are trademarks of their respective owners.<br>Spotted a wrong number or a bug? <button type="button" class="link-btn" id="report-open">Report a mistake</button></footer>
 <!-- Phone navigation: bottom bar + More sheet (shown up to 640px; desktop keeps nav.tabs) -->
 <nav class="mnav" id="mnav" aria-label="Guide sections"><a class="mi on" href="/" data-target="home" aria-current="page"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 11l8-7 8 7v9h-5v-6h-6v6H4z"/></svg><span>Home</span></a><a class="mi" href="/auction-calculator/" data-target="auction"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h2M14 12h2M8 16h2M14 16h2"/></svg><span>Calcs</span></a><a class="mi" href="/accessories/" data-target="accessories"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3l6 6-6 12-6-12z"/><path d="M6 9h12"/></svg><span>Accessories</span></a><a class="mi" href="/bracelets/" data-target="bracelets"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="3.5"/></svg><span>Bracelets</span></a><button type="button" class="mi mnav-more" aria-expanded="false" aria-controls="mnav-sheet"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg><span>More</span></button></nav>
 <div class="mnav-dim" id="mnav-dim" hidden></div>

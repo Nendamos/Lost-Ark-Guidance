@@ -463,13 +463,23 @@
   .updates h2 { margin-bottom: var(--sp-5); }
   .updates-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-10); flex-wrap: wrap; margin-bottom: var(--sp-5); }
   .updates-head h2 { margin: 0; }
-  .updates.is-collapsed li:nth-child(n+4) { display: none; }
+  .updates.is-collapsed #updates-list > li:nth-child(n+4) { display: none; }
   @media (max-width: 560px) { .updates-head { flex-wrap: nowrap; } .updates-toggle .u-long { display: none; } }
   .updates .updates-meta { color: var(--text-dim); font-size: var(--fs-88); margin-bottom: var(--sp-10); }
-  .updates ul { list-style: none; margin: 0; padding: 0; }
-  .updates li { display: grid; grid-template-columns: 6.5rem 1fr; gap: var(--sp-10); padding: var(--sp-6) 0; border-top: 1px solid var(--line); line-height: var(--lh-read); }
+  #updates-list { list-style: none; margin: 0; padding: 0; }
+  #updates-list > li { display: grid; grid-template-columns: 6.5rem 1fr; gap: var(--sp-10); padding: var(--sp-6) 0; border-top: 1px solid var(--line); line-height: var(--lh-read); }
   .updates time { color: var(--gold); font-weight: 600; font-size: var(--fs-88); }
-  @media (max-width: 560px) { .updates li { grid-template-columns: 1fr; gap: var(--sp-2); } }
+  @media (max-width: 560px) { #updates-list > li { grid-template-columns: 1fr; gap: var(--sp-2); } }
+  .upd-big { min-width: 0; }
+  .upd-big h3 { margin: 0 0 var(--sp-3); font-size: var(--fs-125); color: var(--text); }
+  .upd-big h4 { margin: 0 0 var(--sp-3); font-size: var(--fs-100); color: var(--gold); }
+  .upd-big p { margin: 0 0 var(--sp-8); }
+  .upd-go { font-weight: 700; }
+  .upd-go .goto-link { color: var(--gold); text-decoration: underline; text-underline-offset: 3px; }
+  .upd-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: var(--sp-10) var(--sp-15); margin-bottom: var(--sp-8); }
+  .upd-cols ul, .upd-cols ol { margin: 0; padding-left: 1.3em; }
+  .upd-cols li { margin-bottom: var(--sp-4); }
+  .upd-cols li::marker { color: var(--gold); font-weight: 700; }
 
   .horizontal-note {
     margin-top: var(--sp-15);

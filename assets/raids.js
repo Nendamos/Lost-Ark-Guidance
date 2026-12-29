@@ -163,8 +163,31 @@
   const out = root.querySelector('#rp-view');
   const head = root.querySelector('#rp-head');
   const acct = root.querySelector('#rp-acct');
+  // (i) beside your name: what every tab is for. Opens on hover, tap or Enter.
+  const INFO = { // Tibor's texts
+    week: 'An overview of every raid planned for this week and future weeks, and which groups are going. Tap a raid to see who is going.',
+    planner: 'Where raids get set up. Pick a day, time, raid and group, then everyone taps to join. Mark raids as done or cancel them here too.',
+    availability: 'Tell your friends which days you can play, and add a note if you like. You can also see their days and any notes they added.',
+    rosters: 'All your characters. Add them here first, so you can bring them to groups. You can also see the characters of the people you are in a group with.',
+    groups: 'Create 4-man or 8-man groups for every character. Make one and send your friends an invite to join.'
+  };
+  const info = document.createElement('div'); let infoPin = false, infoT;
+  info.className = 'rp-infobox'; info.id = 'rp-infobox'; info.hidden = true; info.setAttribute('role', 'region'); info.setAttribute('aria-label', 'How it works'); acct.after(info);
+  function showInfo(on, pin) {
+    clearTimeout(infoT); infoPin = !!(on && pin);
+    if (on) info.innerHTML = '<p class="rp-infonew"><b>New here?</b> Start with Rosters, then Groups.</p><dl>' + TABS.map(([k, n]) => '<div' + (k === view.tab ? ' class="now"' : '') + '><dt>' + n + (k === view.tab ? '<small>You are here</small>' : '') + '</dt><dd>' + INFO[k] + '</dd></div>').join('') + '</dl>';
+    info.hidden = !on; const b = acct.querySelector('.rp-info'); if (b) b.setAttribute('aria-expanded', !!on);
+  }
+  document.addEventListener('pointerover', (e) => { // hover, mouse only
+    if (e.pointerType !== 'mouse' || infoPin) return;
+    const over = e.target.closest && e.target.closest('.rp-info, .rp-infobox');
+    if (over) { clearTimeout(infoT); if (info.hidden) showInfo(true); } else if (!info.hidden) { clearTimeout(infoT); infoT = setTimeout(() => showInfo(false), 200); }
+  });
+  document.addEventListener('pointerdown', (e) => { if (!info.hidden && !e.target.closest('.rp-info, .rp-infobox')) showInfo(false); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !info.hidden) showInfo(false); });
   function renderHead() {
-    acct.innerHTML = mode === 'in' ? '<button type="button" class="rp-acct" data-act="account" data-k="acct" aria-label="Your account: ' + esc(me().name) + '">' + dot(me()) + '<span>' + esc(me().name) + '</span><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>' : '';
+    if (mode !== 'in') showInfo(false);
+    acct.innerHTML = mode === 'in' ? '<button type="button" class="rp-info" data-act="info" data-k="info" aria-expanded="' + !info.hidden + '" aria-controls="rp-infobox" aria-label="How it works"><span aria-hidden="true">i</span></button><button type="button" class="rp-acct" data-act="account" data-k="acct" aria-label="Your account: ' + esc(me().name) + '">' + dot(me()) + '<span>' + esc(me().name) + '</span><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>' : '';
     if (mode !== 'in') { head.innerHTML = ''; return; }
     head.innerHTML = '<div class="rp-tabs" role="tablist" aria-label="Raid planner">' + TABS.map(([k, n]) =>
       '<button type="button" role="tab" id="rp-tab-' + k + '" aria-controls="rp-view" aria-selected="' + (view.tab === k) + '" tabindex="' + (view.tab === k ? 0 : -1) + '" data-tab="' + k + '">' + n + '</button>').join('') + '</div>' + inviteBar();
@@ -199,7 +222,7 @@
 
   /* ---------- Week: overview only ---------- */
   function rWeek() {
-    let h = weekNav() + '<p class="rp-help">Every raid planned this week and which group is going. Gold ones are raids you are in. Tap one to see who is going.</p>';
+    let h = weekNav() + '<p class="rp-help"><b>Your week at a glance:</b> every raid that is planned and which group is going. Gold ones are raids you are in. Tap one to see who is going.</p>';
     h += calendar((i) => {
       const rs = raidsOf(view.wk).filter((r) => r.day === i);
       return freeLine(i) + (rs.length ? rs.map((r) => {
@@ -219,7 +242,7 @@
     const past = isPastWk(view.wk), o = wkOffset(view.wk);
     const mineToCopy = raidsOf(view.wk).filter((r) => r.by === S.me && live(r)).length;
     let h = weekNav() + (past ? '<p class="rp-help">This week is over. You can still tick raids as done.</p>' :
-      '<div class="rp-planbar"><p class="rp-help">Tap <b>+ Plan a raid</b> on a day. Tap <b>Join</b> to go with one of your characters. Tick <b>Done</b> when a raid is finished.</p>' +
+      '<div class="rp-planbar"><p class="rp-help"><b>Plan raids and join them here.</b> Tap <b>+ Plan a raid</b> on a day. Tap <b>Join</b> to go with one of your characters. Tick <b>Done</b> when a raid is finished.</p>' +
       (o < WK_AHEAD ? '<button type="button" class="rp-btn copy" data-act="copyweek" data-k="copyweek"' + (mineToCopy ? '' : ' disabled') + '>' + COPY_SVG + 'Copy my raids to next week' + (mineToCopy ? ' (' + mineToCopy + ')' : '') + '</button>' : '') + '</div>');
     h += calendar((i) => {
       const rs = raidsOf(view.wk).filter((r) => r.day === i);
@@ -251,7 +274,7 @@
   /* ---------- Availability ---------- */
   function rAvail() {
     const mine = freeOf(view.wk, S.me);
-    let h = weekNav() + '<h2 class="rp-h">When are you free, ' + esc(me().name) + '?</h2><p class="rp-help">Tap a day: once for <b class="rp-y">free</b>, twice for <b class="rp-n">not free</b>, three times to clear it.</p>';
+    let h = weekNav() + '<h2 class="rp-h">When are you free, ' + esc(me().name) + '?</h2><p class="rp-help"><b>Show your friends which days you can play.</b> Tap a day: once for <b class="rp-y">free</b>, twice for <b class="rp-n">not free</b>, three times to clear it.</p>';
     h += '<div class="rp-mydays">' + DAYS.map((d, i) => {
       const v = mine[i], note = noteOf(view.wk, S.me, i), st = v === 1 ? 'Free' : v === 0 ? 'Not free' : 'Not set';
       return '<div class="rp-dcol"><button type="button" class="rp-myday ' + (v === 1 ? 'yes' : v === 0 ? 'no' : 'unset') + '" aria-label="' + DAYS_LONG[i] + ' ' + fmtDay(dayDate(view.wk, i)) + ': ' + st + '. Tap to change" data-act="free" data-v="' + i + '" data-k="fr' + i + '">' +
@@ -295,7 +318,7 @@
   function rRosters() {
     const mine = myChars();
     let h = mine.length || pending ? '' : '<div class="rp-box rp-hello"><h2 class="rp-h">Welcome, ' + esc(me().name) + '!</h2><p>Start by adding your characters. Then make a group and send your friends the invite link, or open a link they sent you.</p></div>';
-    h += '<section class="rp-box"><h2 class="rp-h">Your characters</h2>';
+    h += '<p class="rp-help"><b>All your characters.</b> Add each one once, then you can bring it to any group or raid. The star marks your main.</p><section class="rp-box"><h2 class="rp-h">Your characters</h2>';
     h += mine.length ? '<ul class="rp-chars">' + mine.map((c) => charRow(c, true)).join('') + '</ul>' : '<p class="rp-empty">No characters yet. Add your first one below.</p>';
     h += '<form class="rp-addform" data-act="addchar"><h3>Add a character</h3>' +
       charFields('an', 'ac', 'ai') +
@@ -390,9 +413,9 @@
       return '<section class="rp-gcol" aria-labelledby="rp-gc' + size + '"><h2 class="rp-h" id="rp-gc' + size + '">' + size + '-player groups <small>' + gs.length + '</small></h2>' +
         (gs.length ? gs.map(card).join('') : '<p class="rp-empty">No ' + size + '-player groups yet.</p>') + '</section>';
     };
-    let h = '<div class="rp-gtop">' + (view.addOpen ? '' : '<button type="button" class="rp-btn go big" data-act="opengroup" data-k="og">+ Make a group</button>') +
+    let h = '<p class="rp-help"><b>The teams you raid with.</b> Make a group of 4 or 8 and send your friends the invite link. Drag people to change their spot.</p><div class="rp-gtop">' + (view.addOpen ? '' : '<button type="button" class="rp-btn go big" data-act="opengroup" data-k="og">+ Make a group</button>') +
       '<form class="rp-joinbar" data-act="joincode"><label for="rp-jc">Got an invite?</label><input id="rp-jc" name="code" required maxlength="80" autocomplete="off" placeholder="Paste link or code" data-k="jc"><button type="submit" class="rp-btn">Join</button></form></div>' +
-      '<p class="rp-hint2">Drag people to change their spot. You can put a different character in each group. Invite links work for 7 days.</p>';
+      '<p class="rp-hint2">You can put a different character in each group. Invite links work for 7 days.</p>';
     const mc = myChars();
     if (view.addOpen && !mc.length) h += '<div class="rp-box rp-hello"><h2 class="rp-h">First, add a character</h2><p>A group is made of characters, so you need at least one.</p><div class="rp-row"><button type="button" class="rp-btn go" data-act="torosters">Go to Rosters</button><button type="button" class="rp-btn" data-act="closegroup">Cancel</button></div></div>';
     else if (view.addOpen) {
@@ -571,7 +594,7 @@
     }); });
     if (fk && !dlg.open) { const el = root.querySelector('[data-k="' + CSS.escape(fk) + '"]'); if (el && el !== document.activeElement) { el.focus({ preventScroll: true }); if (caret != null) try { el.setSelectionRange(caret, caret); } catch (e) { /* not a text field */ } } }
   }
-  function setTab(t) { lift = null; view.tab = t; try { history.replaceState(null, '', '#' + t); } catch (e) { /* sandboxed preview */ } render(); }
+  function setTab(t) { lift = null; showInfo(false); view.tab = t; try { history.replaceState(null, '', '#' + t); } catch (e) { /* sandboxed preview */ } render(); }
 
   /* ---------- Events ---------- */
   function setSt(r, st, msg) { // done / cancelled / open, with undo
@@ -589,6 +612,7 @@
     if (['invite', 'newlink', 'leavegroup', 'kick', 'grip', 'dropat', 'rename', 'swap', 'doswap'].includes(a) && !G(id)) { closeDlg(); toast('You are not in that group any more.'); refresh(true); return; }
     switch (a) {
       case 'undo': { const f = undoFn; undoFn = null; tEl.classList.remove('on'); if (f) f(); return; }
+      case 'info': showInfo(info.hidden || !infoPin, true); return;
       case 'retry': mode = 'loading'; render(); boot(); return;
       case 'yes': if (confirmFn) confirmFn(b); return;
       case 'account': accountDialog(); return;
