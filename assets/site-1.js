@@ -1,4 +1,8 @@
 
+(function () {
+  const btn = document.querySelector('#cn-bar button'), more = document.getElementById('cn-more');
+  if (btn) btn.addEventListener('click', () => { more.hidden = !more.hidden; btn.setAttribute('aria-expanded', String(!more.hidden)); });
+})();
 
   const PAGE_URL = {"home": "/", "auction": "/auction-calculator/", "ssb": "/ssb-calculator/", "bluntthorn": "/blunt-thorn-calculator/", "honing": "/honing-calculator/", "accessories": "/accessories/", "arkgrid": "/ark-grid/", "bracelets": "/bracelets/", "positional": "/positional-attack/", "buffpriority": "/buff-icon-priority/", "synergy": "/synergy/", "paradise": "/paradise/", "resources": "/resources/", "raids": "/raid-planner/"};
   const PAGE_LABEL = {"home": "Home", "auction": "Auction Calculator", "ssb": "SSB Calculator", "bluntthorn": "BT Calculator", "honing": "Honing Calculator", "accessories": "Accessories", "arkgrid": "Ark Grid", "bracelets": "Bracelets", "positional": "Positional Attack", "buffpriority": "Buff Icon Priority", "synergy": "Synergy", "paradise": "Paradise", "resources": "Resources", "raids": "Raid Planner"};

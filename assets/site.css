@@ -2508,6 +2508,19 @@
 
 /* contrast: purple text on dark tinted boxes */
 .acc-purple .syn-cat-value { color: #a37bec; }
+/* crit banner (approved option A, 14 Dec 2026) */
+.cn-chip{display:inline-flex;align-items:center;gap:6px;padding:2px 9px;border-radius:999px;background:var(--purple);color:#0d0b14;font-size:var(--fs-70);font-weight:800;letter-spacing:var(--ls-label);text-transform:uppercase;white-space:nowrap}
+/* A banner */
+.cn-bar{border:1px solid color-mix(in srgb,var(--purple) 55%,transparent);background:linear-gradient(90deg,color-mix(in srgb,var(--purple) 22%,var(--panel)),var(--panel) 70%);border-radius:var(--r-lg);margin:0 0 var(--sp-15);padding:10px 12px 10px 14px}
+.cn-bar-row{display:flex;align-items:center;gap:12px}
+.cn-bar-txt{flex:1;min-width:0;font-size:var(--fs-95);line-height:1.45}
+.cn-bar-txt b{color:var(--text)}
+.cn-bar .calc-btn{white-space:nowrap}
+.cn-more[hidden]{display:none}
+.cn-more{margin:10px 0 2px;padding-top:10px;border-top:1px solid color-mix(in srgb,var(--purple) 35%,transparent);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.cn-more div{background:var(--panel-2);border:1px solid var(--line);border-radius:var(--r-md);padding:8px 10px;font-size:var(--fs-88);line-height:1.45}
+.cn-more strong{display:block;font-size:var(--fs-70);letter-spacing:var(--ls-label);text-transform:uppercase;color:var(--purple);margin-bottom:3px}
+@media (max-width:640px){.cn-bar-row{flex-wrap:wrap}.cn-bar-row .cn-chip{order:0}.cn-bar-txt{flex-basis:100%;order:2}.cn-bar-row .calc-btn{order:3}.cn-more{grid-template-columns:1fr}}
 
 /* ---- real pages (build.py) ---- */
 .brand { color: var(--text); text-decoration: none; }

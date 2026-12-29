@@ -126,7 +126,7 @@
 
   /* ---- Custom baseline: recomputes every bracelet value from five inputs. Default baseline = the published table. ---- */
   const BASE_DEF = { wp: 230000, ms: 630000, add: 35, cr: 70, cd: 250 };
-  const LIM = { wp: [10000, 999000, 'Weapon Power'], ms: [10000, 999000, 'STR/DEX/INT'], add: [10, 100, 'Additional Damage'], cr: [0, 100, 'Total crit rate'], cd: [100, 999, 'Crit Damage'] };
+  const LIM = { wp: [10000, 999000, 'Weapon Power'], ms: [10000, 999000, 'STR/DEX/INT'], add: [10, 100, 'Additional Damage'], cr: [0, 300, 'Total crit rate'], cd: [100, 999, 'Crit Damage'] };
   const compute = (b) => {
     const c = b.cr / 100, cd = b.cd / 100, add = b.add / 100;
     const sup = Math.sqrt(b.wp * b.ms / 6) * 1.088 * 0.3447;
@@ -134,9 +134,11 @@
     const base = ap(b.wp, b.ms);
     const wpg = (d) => ap(b.wp + d * 1.09, b.ms) / base - 1;
     const sg = (d) => ap(b.wp, b.ms + d * 1.09) / base - 1;
-    const den = 1 + c * (cd - 1);
-    const rate = (x, dual) => (1 + Math.min(1, c + x) * (cd * (dual ? 1.015 : 1) - 1)) / den - 1;
-    const dmg = (y, dual) => (1 + c * ((cd + y) * (dual ? 1.015 : 1) - 1)) / den - 1;
+    /* Average hit. Since Dec 16, 2026 crit above 100% can crit again (Stacked Crit Hit); Crit Hit Damage still counts once per hit. */
+    const hit = (q, d, bonus) => q <= 1 ? 1 + q * (d * bonus - 1) : (1 + q * (d - 1)) * bonus;
+    const den = hit(c, cd, 1);
+    const rate = (x, dual) => hit(c + x, cd, dual ? 1.015 : 1) / den - 1;
+    const dmg = (y, dual) => hit(c, cd + y, dual ? 1.015 : 1) / den - 1;
     const p = (f, arr) => arr.map((v) => f(v) * 100);
     const addAlone = p((x) => x / (1 + add), [0.025, 0.03, 0.035]);
     const out = {
