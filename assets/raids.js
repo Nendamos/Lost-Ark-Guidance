@@ -367,6 +367,7 @@
     let h = mine.length || pending ? '' : '<div class="rp-box rp-hello"><h2 class="rp-h">Welcome, ' + esc(me().name) + '!</h2><p>Start by adding your characters. Then make a group and send your friends the invite link, or open a link they sent you.</p></div>';
     h += '<p class="rp-help"><b>All your characters.</b> Add each one once, then you can bring it to any group or raid. Tap a raid when that character has done it this week. Raids marked <b>Done</b> on the Raid planner are ticked for you. The star marks your main.</p><section class="rp-box"><h2 class="rp-h">Your characters</h2>';
     h += mine.length ? '<ul class="rp-chars">' + mine.map((c) => charRow(c, true)).join('') + '</ul>' : '<p class="rp-empty">No characters yet. Add your first one below.</p>';
+    if (mine.length && !myGroups().length && !pending) h += '<div class="rp-next"><button type="button" class="rp-btn go big" data-act="nextgroup" data-k="next">Next: make a group</button><p>Then send your friends the link so they can join.</p></div>'; // gone as soon as you are in a group
     h += '<form class="rp-addform" data-act="addchar"><h3>Add a character</h3>' +
       charFields('an', 'ac', 'ai') +
       '<button type="submit" class="rp-btn go">Add character</button></form></section>';
@@ -891,6 +892,7 @@
         askSure('Remove ' + c.name + '?', 'It is taken out of your roster and every raid.' + (gs.length ? ' You also leave <b>' + gs.map((g) => esc(g.name)).join(', ') + '</b>, because you are in it with this character.' : ''), 'Remove', (btn) =>
           act('delchar', { id }, { btn, then: () => { doneDlg('an'); toast('Removed ' + c.name + '.'); } })); return;
       }
+      case 'nextgroup': view.addOpen = true; setTab('groups'); root.querySelector('.rp-newgroup input').focus(); return;
       case 'opengroup': view.addOpen = true; render(); { const f = root.querySelector('.rp-newgroup input'); if (f) f.focus(); } return;
       case 'closegroup': view.addOpen = false; break;
       case 'leavegroup': { const g = G(id); askSure('Leave ' + g.name + '?', gMembers(g).length > 1 ? 'You also leave its coming raids. You need a new invite link to come back.' : 'You are the last one in it, so the group and its raids are deleted.', 'Leave group', (btn) => act('leavegroup', { id }, { btn, then: () => { doneDlg('jc'); toast('You left ' + g.name + '.'); } })); return; }
@@ -950,7 +952,7 @@
       act('addchar', { name, ilvl: il, cls: fd.get('cls'), role: fd.get('role') }, { btn, then: () => {
         render('addchar');
         if (pending) { openInvite(pending); return; }
-        toast(first ? 'Added ' + name + '. Add more, or go to Groups to make or join one.' : 'Added ' + name + '.'); focusK('an');
+        toast(first ? 'Added ' + name + '. Add more, or make a group.' : 'Added ' + name + '.'); focusK('an');
       } });
     } else if (f.dataset.act === 'firstchar') {
       act('addchar', { name: fd.get('name'), ilvl: Math.round(+fd.get('ilvl')), cls: fd.get('cls'), role: fd.get('role') }, { btn, then: async (j) => {

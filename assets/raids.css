@@ -597,3 +597,6 @@
 #raids .rp-others .rp-ingr { order: 10; flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 5px; }
 #raids .rp-ingr em { display: inline-flex; align-items: center; gap: 4px; min-width: 0; overflow-wrap: anywhere; font-style: normal; font-size: var(--fs-70); font-weight: 700; color: #c9b3f5; background: color-mix(in srgb, var(--purple) 18%, transparent); border-radius: var(--r-sm); padding: 3px 7px; }
 #raids .rp-ingr svg { width: 13px; height: 13px; flex: none; }
+/* Rosters: the next step for someone new */
+#raids .rp-next { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-5) var(--sp-8); margin: var(--sp-8) 0 var(--sp-10); }
+#raids .rp-next p { margin: 0; color: var(--text-dim); font-size: var(--fs-88); }
