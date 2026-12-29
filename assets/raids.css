@@ -431,3 +431,15 @@
 #raids .rp-invbar p { margin: 0; min-width: 0; overflow-wrap: anywhere; color: var(--text-dim); }
 #raids .rp-invbar b { color: var(--text); margin-right: .4em; }
 #raids .rp-invbar .rp-row { margin: 0; }
+/* Drag and drop in a group */
+#raids .rp-grip { font: inherit; width: 28px; min-height: 40px; margin: -2px -4px -2px -6px; display: inline-grid; place-items: center; flex: none; padding: 0; border: 0; border-radius: 6px; background: transparent; color: #a19d96; cursor: grab; touch-action: none; }
+#raids .rp-grip svg { width: 10px; height: 16px; }
+#raids .rp-grip:hover, #raids .rp-grip[aria-pressed="true"] { color: var(--gold); background: var(--wh-2); }
+#raids .rp-grip.ghost { visibility: hidden; }
+#raids .rp-slot { user-select: none; -webkit-user-select: none; }
+#raids .rp-slot img { -webkit-user-drag: none; }
+@media (hover: hover) { #raids .rp-slot:not(.empty) { cursor: grab; } }
+#raids .rp-slot.drag { position: relative; z-index: 5; pointer-events: none; background: #2a2a31; border-color: var(--gold); box-shadow: 0 10px 26px rgba(0,0,0,.55); }
+#raids .rp-slot.over, #raids .rp-slot.up { border-style: solid; border-color: var(--gold); background: color-mix(in srgb, var(--gold) 14%, var(--panel-2)); }
+#raids.rp-dragging, #raids.rp-dragging * { cursor: grabbing !important; }
+#raids .rp-here { min-height: 32px; padding: 0 var(--sp-6); font-size: var(--fs-80); margin-left: auto; flex: none; }

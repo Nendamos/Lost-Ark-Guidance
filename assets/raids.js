@@ -113,7 +113,7 @@
   }
 
   /* ---------- Talking to the server ---------- */
-  let chain = Promise.resolve(), waiting = 0, lastSync = 0, lastTouch = Date.now();
+  let chain = Promise.resolve(), waiting = 0, sent = 0, lastSync = 0, lastTouch = Date.now();
   async function ask(path, body) {
     let r, j;
     try {
@@ -126,7 +126,7 @@
   function setState(st) { S = st; mode = 'in'; lastSync = Date.now(); if (!dlg.open) render(); }
   // One change at a time, in the order you tapped. Only the last answer is shown, so quick taps never flicker back.
   function send(a, q) {
-    waiting++;
+    waiting++; sent++;
     const p = chain.then(() => ask('/api/do', { a, ...q }));
     chain = p.catch(() => {});
     return p.then((j) => { waiting--; if (j.state && !waiting) setState(j.state); return j; }, (e) => { waiting--; throw e; });
@@ -139,7 +139,8 @@
   }
   async function refresh(force) { // get what the others changed
     if (waiting || (!force && Date.now() - lastSync < 5000)) return;
-    try { const j = await ask('/api/state'); if (!waiting && (mode !== 'in' || JSON.stringify(j.state) !== JSON.stringify(S))) setState(j.state); lastSync = Date.now(); }
+    const at = sent; // an answer from before your last change is old news
+    try { const j = await ask('/api/state'); if (sent === at && !waiting && (mode !== 'in' || JSON.stringify(j.state) !== JSON.stringify(S))) setState(j.state); lastSync = Date.now(); }
     catch (e) {
       if (e.out) { const was = mode; S = null; mode = 'out'; if (was === 'in') loginMsg = 'You were logged out. Log in again to carry on.'; closeDlg(); render(); }
       else if (!S) { mode = 'down'; render(); }
@@ -309,21 +310,67 @@
   }
 
   /* ---------- Groups ---------- */
+  const GRIP = '<svg viewBox="0 0 10 16" aria-hidden="true" fill="currentColor"><circle cx="2.5" cy="2.5" r="1.5"/><circle cx="7.5" cy="2.5" r="1.5"/><circle cx="2.5" cy="8" r="1.5"/><circle cx="7.5" cy="8" r="1.5"/><circle cx="2.5" cy="13.5" r="1.5"/><circle cx="7.5" cy="13.5" r="1.5"/></svg>';
+  let lift = null, drag = null, dragEnd = 0;
+  function moveSeat(gid, user, to, quiet) { // whoever sits there takes the old spot
+    const g = G(gid), i = g ? g.slots.findIndex((m) => m && m.p === user) : -1; lift = null;
+    if (i < 0 || i === to || to < 0 || to >= g.slots.length) { render(); return; }
+    const m = g.slots[i], c = C(m.c);
+    act('move', { id: gid, user, to }, { now: () => { const h = G(gid); [h.slots[i], h.slots[to]] = [h.slots[to], h.slots[i]]; } });
+    focusK('gr' + gid + m.c); if (!quiet && c) toast(c.name + ' is now in spot ' + (to + 1) + '.');
+  }
+  // Drag: the whole row with a mouse, the dots with a finger (so the page still scrolls)
+  root.addEventListener('pointerdown', (e) => {
+    const li = e.target.closest('.rp-slot:not(.empty)'); if (!li || drag || e.button || lift || e.target.closest('.kick') || (e.pointerType !== 'mouse' && !e.target.closest('.rp-grip'))) return;
+    const g = G(li.dataset.g), m = g && g.slots[+li.dataset.pos]; if (!m) return;
+    drag = { li, g: g.id, user: m.p, id: e.pointerId, x: e.clientX, y: e.clientY, cx: e.clientX, cy: e.clientY, sy: scrollY, on: false, over: null, late: false };
+  });
+  root.addEventListener('dragstart', (e) => { if (e.target.closest('.rp-slot')) e.preventDefault(); });
+  function dragDraw() {
+    const d = drag; if (!d || !d.on) return;
+    if (d.cy < 90) scrollBy(0, -8); else if (d.cy > innerHeight - 100) scrollBy(0, 8); // near the edge: scroll along
+    d.li.style.transform = 'translate(' + (d.cx - d.x) + 'px,' + (d.cy - d.y + scrollY - d.sy) + 'px)';
+    const el = document.elementFromPoint(d.cx, d.cy), t = el && el.closest('#raids .rp-slot'), over = t && t !== d.li && t.dataset.g === d.g ? t : null;
+    if (over !== d.over) { if (d.over) d.over.classList.remove('over'); if (over) over.classList.add('over'); d.over = over; }
+    requestAnimationFrame(dragDraw);
+  }
+  addEventListener('pointermove', (e) => {
+    const d = drag; if (!d || e.pointerId !== d.id) return; d.cx = e.clientX; d.cy = e.clientY;
+    if (!d.on && Math.hypot(d.cx - d.x, d.cy - d.y) > 5) { d.on = true; d.li.classList.add('drag'); root.classList.add('rp-dragging'); dragDraw(); }
+  });
+  function dragStop(drop) {
+    const d = drag; if (!d) return; drag = null; if (!d.on) return;
+    dragEnd = Date.now(); root.classList.remove('rp-dragging'); d.li.classList.remove('drag'); d.li.style.transform = '';
+    const el = drop && document.elementFromPoint(d.cx, d.cy), t = el && el.closest('#raids .rp-slot');
+    if (d.over) d.over.classList.remove('over');
+    if (t && t !== d.li && t.dataset.g === d.g) moveSeat(d.g, d.user, +t.dataset.pos, true); else if (d.late) render();
+  }
+  addEventListener('pointerup', (e) => { if (drag && e.pointerId === drag.id) { drag.cx = e.clientX; drag.cy = e.clientY; dragStop(true); } });
+  addEventListener('pointercancel', (e) => { if (drag && e.pointerId === drag.id) dragStop(false); });
+  addEventListener('blur', () => dragStop(false));
+  root.addEventListener('click', (e) => { if (Date.now() - dragEnd < 60) { e.stopPropagation(); e.preventDefault(); } }, true); // letting go is not a tap
+  addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && drag && drag.on) { dragStop(false); return; }
+    if (e.key === 'Escape' && lift && !dlg.open) { lift = null; render(); return; }
+    const b = e.target.closest && e.target.closest('.rp-grip'); if (!b || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+    const g = G(b.dataset.id), i = +b.dataset.v, m = g && g.slots[i]; e.preventDefault(); if (m) moveSeat(g.id, m.p, i + (e.key === 'ArrowUp' ? -1 : 1));
+  });
   function rGroups() {
     const mine = myGroups();
     const slotRow = (g, m, i) => {
-      const n = '<span class="rp-sn" aria-hidden="true">' + (i + 1) + '</span>';
-      if (!m) return '<li class="rp-slot empty">' + n + '<span class="rp-open2">Open spot</span></li>';
+      const at = '" data-g="' + g.id + '" data-pos="' + i + '">', num = '<span class="rp-sn" aria-hidden="true">' + (i + 1) + '</span>';
+      const up = lift && lift.g === g.id ? lift.user : null; // someone was picked up with a tap: every other spot says "Move here"
+      const here = up && !(m && m.p === up) ? '<button type="button" class="rp-btn rp-here" data-act="dropat" data-id="' + g.id + '" data-v="' + i + '" aria-label="Move to spot ' + (i + 1) + '">Move here</button>' : '';
+      if (!m) return '<li class="rp-slot empty' + at + '<span class="rp-grip ghost" aria-hidden="true"></span>' + num + '<span class="rp-open2">Open spot</span>' + here + '</li>';
       const c = C(m.c), pl = P(m.p); if (!c || !pl) return '';
-      const me = m.p === S.me, k = g.id + c.id, last = g.slots.length - 1;
+      const me = m.p === S.me, k = g.id + c.id;
+      const n = '<button type="button" class="rp-grip" data-act="grip" data-id="' + g.id + '" data-v="' + i + '" data-k="gr' + k + '" aria-pressed="' + (up === m.p) + '" aria-label="Move ' + esc(c.name) + ', spot ' + (i + 1) + '" title="Drag to move">' + GRIP + '</button>' + num;
       const who = roleIcon(c.role) + classIcon(c.cls, 24) + '<span class="rp-cn"><b>' + esc(c.name) + '</b><small>' + dot(pl) + esc(pl.name) + ' · ' + c.ilvl + '</small></span>';
-      return '<li class="rp-slot' + (me ? ' me' : '') + '">' + n +
+      return '<li class="rp-slot' + (me ? ' me' : '') + (up === m.p ? ' up' : '') + at + n +
         (me ? '<button type="button" class="rp-swap" data-act="swap" data-id="' + g.id + '" data-v="' + i + '" data-k="sw' + g.id + '" aria-label="' + esc(c.name) + ', your character. Tap to swap to another character" title="Swap character">' + who + '<span class="rp-swapic" aria-hidden="true">\u21c4</span></button>' : who) +
-        '<span class="rp-slotbtns">' +
-        '<button type="button" class="rp-mv" data-act="mvup" data-id="' + g.id + '" data-v="' + i + '" data-k="mu' + k + '" aria-label="Move ' + esc(c.name) + ' up"' + (i === 0 ? ' disabled' : '') + '>\u2191</button>' +
-        '<button type="button" class="rp-mv" data-act="mvdn" data-id="' + g.id + '" data-v="' + i + '" data-k="md' + k + '" aria-label="Move ' + esc(c.name) + ' down"' + (i === last ? ' disabled' : '') + '>\u2193</button>' +
+        (here || '<span class="rp-slotbtns">' +
         (me ? '<span class="rp-mv ghost" aria-hidden="true"></span>' : '<button type="button" class="rp-mv kick" data-act="kick" data-id="' + g.id + '" data-v="' + i + '" data-k="kk' + k + '" aria-label="Remove ' + esc(pl.name) + ' (' + esc(c.name) + ') from ' + esc(g.name) + '" title="Remove from group">\u2715</button>') +
-        '</span></li>';
+        '</span>') + '</li>';
     };
     const card = (g) => {
       const size = gSize(g), n = gMembers(g).length, full = n >= size;
@@ -345,7 +392,7 @@
     };
     let h = '<div class="rp-gtop">' + (view.addOpen ? '' : '<button type="button" class="rp-btn go big" data-act="opengroup" data-k="og">+ Make a group</button>') +
       '<form class="rp-joinbar" data-act="joincode"><label for="rp-jc">Got an invite?</label><input id="rp-jc" name="code" required maxlength="80" autocomplete="off" placeholder="Paste link or code" data-k="jc"><button type="submit" class="rp-btn">Join</button></form></div>' +
-      '<p class="rp-hint2">One group per lobby: you can put a different character in each group. Invite links work for 7 days.</p>';
+      '<p class="rp-hint2">Drag people to change their spot. You can put a different character in each group. Invite links work for 7 days.</p>';
     const mc = myChars();
     if (view.addOpen && !mc.length) h += '<div class="rp-box rp-hello"><h2 class="rp-h">First, add a character</h2><p>A group is made of characters, so you need at least one.</p><div class="rp-row"><button type="button" class="rp-btn go" data-act="torosters">Go to Rosters</button><button type="button" class="rp-btn" data-act="closegroup">Cancel</button></div></div>';
     else if (view.addOpen) {
@@ -509,6 +556,7 @@
   const rDown = () => '<div class="rp-box rp-login"><h2>Can\u2019t reach the raid planner</h2><p>Check your internet, or try again in a minute. Nothing you saved is lost.</p><button type="button" class="rp-btn go" data-act="retry">Try again</button></div>';
   // What someone is typing survives a refresh. `drop` = the form that was just sent.
   function render(drop) {
+    if (drag && drag.on) { drag.late = true; return; } // don't redraw under someone's hand
     const act1 = document.activeElement, fk = act1 && act1.dataset ? act1.dataset.k : null;
     let caret = null; try { caret = act1.selectionStart; } catch (e) { /* number fields */ }
     const typed = [...out.querySelectorAll('form')].filter((f) => f.dataset.act !== drop).map((f) => [f.dataset.act, [...f.elements].filter((x) => x.name).map((x) => [x.name, x.type === 'radio' ? (x.checked ? x.value : null) : x.value, x.type])]);
@@ -523,7 +571,7 @@
     }); });
     if (fk && !dlg.open) { const el = root.querySelector('[data-k="' + CSS.escape(fk) + '"]'); if (el && el !== document.activeElement) { el.focus({ preventScroll: true }); if (caret != null) try { el.setSelectionRange(caret, caret); } catch (e) { /* not a text field */ } } }
   }
-  function setTab(t) { view.tab = t; try { history.replaceState(null, '', '#' + t); } catch (e) { /* sandboxed preview */ } render(); }
+  function setTab(t) { lift = null; view.tab = t; try { history.replaceState(null, '', '#' + t); } catch (e) { /* sandboxed preview */ } render(); }
 
   /* ---------- Events ---------- */
   function setSt(r, st, msg) { // done / cancelled / open, with undo
@@ -538,7 +586,7 @@
     const a = b.dataset.act, id = b.dataset.id, v = b.dataset.v;
     const r = id && S && S.raids.find((x) => x.id === id), rn = r && RAID[r.raid].n + ' ' + r.diff;
     if (['show', 'join', 'dojoin', 'leave', 'cancel', 'uncancel'].includes(a) && !r) { closeDlg(); toast('That raid is gone.'); refresh(true); return; }
-    if (['invite', 'newlink', 'leavegroup', 'kick', 'mvup', 'mvdn', 'rename', 'swap', 'doswap'].includes(a) && !G(id)) { closeDlg(); toast('You are not in that group any more.'); refresh(true); return; }
+    if (['invite', 'newlink', 'leavegroup', 'kick', 'grip', 'dropat', 'rename', 'swap', 'doswap'].includes(a) && !G(id)) { closeDlg(); toast('You are not in that group any more.'); refresh(true); return; }
     switch (a) {
       case 'undo': { const f = undoFn; undoFn = null; tEl.classList.remove('on'); if (f) f(); return; }
       case 'retry': mode = 'loading'; render(); boot(); return;
@@ -615,12 +663,8 @@
         const g = G(id), m = g.slots[+v]; if (!m) return; const n = P(m.p).name;
         askSure('Remove ' + n + ' from ' + g.name + '?', 'They also leave its coming raids. They can come back with an invite link.', 'Remove', (btn) => act('kick', { id, user: m.p }, { btn, then: () => { doneDlg('iv' + id, 'lg' + id); toast(n + ' was removed from ' + g.name + '.'); } })); return;
       }
-      case 'mvup': case 'mvdn': {
-        const g = G(id), i = +v, j = a === 'mvup' ? i - 1 : i + 1; if (j < 0 || j >= g.slots.length) return;
-        const m = g.slots[i];
-        act('move', { id, user: m.p, dir: a === 'mvup' ? 'up' : 'down' }, { now: () => { [g.slots[i], g.slots[j]] = [g.slots[j], g.slots[i]]; } });
-        focusK((a === 'mvup' ? 'mu' : 'md') + id + m.c, (a === 'mvup' ? 'md' : 'mu') + id + m.c); return;
-      }
+      case 'grip': { const m = G(id).slots[+v]; if (!m) return; lift = lift && lift.g === id && lift.user === m.p ? null : { g: id, user: m.p }; render(); return; }
+      case 'dropat': if (lift && lift.g === id) moveSeat(id, lift.user, +v); return;
       case 'rename': renameDialog(G(id)); return;
       case 'swap': swapDialog(G(id), +v); return;
       case 'doswap': {
