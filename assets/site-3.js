@@ -174,3 +174,32 @@
   document.addEventListener('focusout', () => setTimeout(() => { if (!typing(document.activeElement)) document.body.classList.remove('mnav-typing'); }, 0));
   sync();
 })();
+
+;
+
+/* Friend requests: a number on the Raids button, on every page. It only asks the server in a browser that is logged in to the Raid Planner. */
+(function () {
+  const KEY = 'rp-asks', API = 'https://api.loapowerguide.com', raids = document.body.dataset.page === 'raids';
+  let have = null; try { have = JSON.parse(localStorage.getItem(KEY)); } catch (e) { /* no storage: no number */ }
+  function show(n) {
+    document.querySelectorAll('nav.tabs [data-target="raids"], .mnav-row[data-target="raids"] b, .mnav-more').forEach((el) => {
+      let b = el.querySelector('.nav-asks'); if (!n) { if (b) b.remove(); return; }
+      if (!b) { b = document.createElement('span'); b.className = 'nav-asks'; el.appendChild(b); }
+      b.innerHTML = '<span aria-hidden="true">' + (n > 9 ? '9+' : Number(n)) + '</span><span class="nav-asks-say">, ' + Number(n) + ' new friend request' + (n === 1 ? '' : 's') + '</span>';
+    });
+  }
+  function keep(n) { // null = logged out
+    have = n === null ? null : { n, at: Date.now() };
+    try { if (have) localStorage.setItem(KEY, JSON.stringify(have)); else localStorage.removeItem(KEY); } catch (e) { /* no storage */ }
+    show(n || 0);
+  }
+  async function check() {
+    if (raids || !have || document.hidden || Date.now() - have.at < 6e4) return;
+    have.at = Date.now();
+    try { const r = await fetch(API + '/api/asks', { credentials: 'include' }); if (r.status === 401) keep(null); else if (r.ok) keep((await r.json()).n); } catch (e) { /* offline: the last number stays */ }
+  }
+  addEventListener('rp-asks', (e) => keep(e.detail)); // from the Raid Planner itself
+  addEventListener('storage', (e) => { if (e.key === KEY) { try { have = JSON.parse(e.newValue); } catch (x) { have = null; } show(have ? have.n : 0); } });
+  if (have) show(have.n);
+  check(); document.addEventListener('visibilitychange', check); addEventListener('pageshow', check);
+})();

@@ -149,8 +149,9 @@
   }
   function setState(st) {
     const said = S && (S.reqOut || []).filter((x) => (st.friends || []).includes(x.id)).map((x) => x.name); // friend requests someone just accepted
+    const seen = S && (S.reqIn || []).map((x) => x.id), fresh = S ? (st.reqIn || []).filter((x) => !seen.includes(x.id)) : []; // someone asked while the page was open
     S = st; loadCards(); mode = 'in'; lastSync = Date.now(); if (!dlg.open) render(); else redraw();
-    if (said && said.length) toast('You and ' + said.join(' and ') + ' are now friends.');
+    if (said && said.length) toast('You and ' + said.join(' and ') + ' are now friends.'); else if (fresh.length) toast(fresh.map((x) => x.name).join(' and ') + ' sent you a friend request.');
   }
   // One change at a time, in the order you tapped. Only the last answer is shown, so quick taps never flicker back.
   function send(a, q) {
@@ -217,7 +218,8 @@
   function renderHead() {
     root.classList.toggle('rp-in', mode === 'in');
     if (mode !== 'in') showInfo(false);
-    acct.innerHTML = mode === 'in' ? '<button type="button" class="rp-info" data-act="info" data-k="info" aria-expanded="' + !info.hidden + '" aria-controls="rp-infobox" aria-label="How it works"><span aria-hidden="true">i</span></button><button type="button" class="rp-acct rp-frtop" data-act="friends" data-k="friends" aria-haspopup="dialog" aria-expanded="false">' + PEOPLE_SVG + '<span>Friends</span><small>' + friends().length + '</small>' + askBadge() + '<svg viewBox="0 0 24 24" class="rp-dn" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button><button type="button" class="rp-acct" data-act="account" data-k="acct" aria-haspopup="dialog" aria-expanded="false" aria-label="Your account: ' + esc(me().name) + ' #' + S.tag + '">' + dot(me()) + '<span>' + esc(me().name) + '</span><small class="rp-mynum">#' + S.tag + '</small><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>' : '';
+    if (mode === 'in' || mode === 'out') dispatchEvent(new CustomEvent('rp-asks', { detail: mode === 'in' ? reqIn().length : null })); // the number on the Raids button in the menu
+    acct.innerHTML = mode === 'in' ? '<button type="button" class="rp-info" data-act="info" data-k="info" aria-expanded="' + !info.hidden + '" aria-controls="rp-infobox" aria-label="How it works"><span aria-hidden="true">i</span></button><button type="button" class="rp-acct rp-frtop' + (reqIn().length ? ' has' : '') + '" data-act="friends" data-k="friends" aria-haspopup="dialog" aria-expanded="false">' + PEOPLE_SVG + '<span>Friends</span><small>' + friends().length + '</small>' + askBadge() + '<svg viewBox="0 0 24 24" class="rp-dn" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button><button type="button" class="rp-acct" data-act="account" data-k="acct" aria-haspopup="dialog" aria-expanded="false" aria-label="Your account: ' + esc(me().name) + ' #' + S.tag + '">' + dot(me()) + '<span>' + esc(me().name) + '</span><small class="rp-mynum">#' + S.tag + '</small><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>' : '';
     if (mode !== 'in') { head.innerHTML = ''; return; }
     head.innerHTML = '<div class="rp-tabs" role="tablist" aria-label="Raid planner">' + TABS.map(([k, n]) =>
       '<button type="button" role="tab" id="rp-tab-' + k + '" aria-controls="rp-view" aria-selected="' + (view.tab === k) + '" tabindex="' + (view.tab === k ? 0 : -1) + '" data-tab="' + k + '">' + n + '</button>').join('') + '</div>' + inviteBar();
