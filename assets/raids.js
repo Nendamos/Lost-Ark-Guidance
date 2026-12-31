@@ -93,7 +93,9 @@
   const me = () => P(S.me);
   const byMain = (a, b) => (P(b.pid) && P(b.pid).main === b.id) - (P(a.pid) && P(a.pid).main === a.id) || b.ilvl - a.ilvl;
   const myChars = () => S.chars.filter((c) => c.pid === S.me).sort(byMain);
-  const dot = (p) => '<i class="rp-pd" style="--c:' + p.color + '" aria-hidden="true">' + esc(p.name.slice(0, 1)) + '</i>';
+  const noPic = new Set(); // pictures that did not load: the letter shows instead
+  document.addEventListener('error', (e) => { const h = e.target.dataset && e.target.dataset.pic; if (h) { noPic.add(h); e.target.remove(); } }, true);
+  const dot = (p) => '<i class="rp-pd" style="--c:' + p.color + '" aria-hidden="true">' + esc(p.name.slice(0, 1)) + (p.pic && !noPic.has(p.pic) ? '<img src="' + API + '/pic/' + p.id + '/' + p.pic + '" alt="" width="34" height="34" data-pic="' + p.pic + '">' : '') + '</i>';
   const raidsOf = (wk) => S.raids.filter((r) => r.wk === wk).sort((a, b) => a.day - b.day || a.time.localeCompare(b.time));
   const noteOf = (wk, pid, i) => (((S.notes[wk] || {})[pid]) || [])[i] || '';
   const gMembers = (g) => g.slots.filter(Boolean);
@@ -702,7 +704,7 @@
       '<div class="rp-row"><button type="submit" class="rp-btn go">Save</button><button type="button" class="rp-btn" data-act="close">Cancel</button></div></form>');
     const i = dlg.querySelector('input'); i.focus(); i.select();
   }
-  const PRIVACY = '<p>We keep your Discord ID and name, plus what you type here: characters, groups, raids, free days and notes. People in your groups can see those. If you turn on Discord reminders, we also keep the link to that channel, which nobody can see. Friends you no longer share a group with only see your name, characters, their weekly raids and open raids, until one of you removes the other. We never get your email, password or messages.</p>' +
+  const PRIVACY = '<p>We keep your Discord ID, name and profile picture, plus what you type here: characters, groups, raids, free days and notes. People in your groups can see those. If you turn on Discord reminders, we also keep the link to that channel, which nobody can see. Friends you no longer share a group with only see your name, picture, characters, their weekly raids and open raids, until one of you removes the other. We never get your email, password or messages.</p>' +
     '<p>It is stored with Cloudflare and used only to run this planner. Past weeks are deleted after about a month. One cookie keeps you logged in for 90 days.</p>';
   function accountDialog() {
     openDlg(dHead('Your account') + '<div class="rp-meline">' + dot(me()) + '<span><b>' + esc(me().name) + '</b><small>Logged in with Discord</small></span></div>' +

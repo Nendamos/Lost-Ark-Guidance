@@ -894,3 +894,6 @@
 #raids .rp-addhead { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; min-height: 40px; }
 #raids .rp-others .rp-ch + .rp-ch { margin-top: var(--sp-6); padding-top: var(--sp-8); border-top: 2px solid color-mix(in srgb, var(--c) 50%, var(--line)); }
 #raids .rp-crdiff { display: grid; gap: var(--sp-12); } #raids .rp-crdiff:empty { display: none; } #raids .rp-seg input:disabled + span { opacity: .5; cursor: default; }
+
+/* Discord profile pictures: they cover the letter */
+#raids .rp-pd { position: relative; overflow: hidden; } #raids .rp-pd img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: var(--panel); }
