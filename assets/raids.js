@@ -250,7 +250,7 @@
   }
   function freeLine(i) { // how many of YOUR characters are already booked that day
     const n = raidsOf(view.wk).filter((r) => r.day === i && live(r) && isLead(r)).reduce((t, r) => t + r.who.filter((id) => { const c = C(id); return c && c.pid === S.me; }).length, 0);
-    return '<p class="rp-freeline' + (n ? ' all' : ' none') + '" title="How many of your characters are booked into raids this day">Your characters: ' + n + '<span class="rp-vh"> booked</span></p>';
+    return '<p class="rp-freeline' + (n ? ' all' : ' none') + '" title="How many of your characters are booked into raids on this day">Your characters: ' + n + '<span class="rp-vh"> booked</span></p>';
   }
 
   /* ---------- Week: overview only ---------- */
@@ -350,13 +350,13 @@
   function weekRow(c, editable) {
     const wk = startWeek(), base = weeklyOf(c), ks = base.concat(RAIDS.map((r) => r.k).filter((k) => !base.includes(k) && didIt(wk, c.id, k)));
     const n = ks.filter((k) => didIt(wk, c.id, k)).length;
-    return '<span class="rp-wk" role="group" aria-label="Raids of ' + esc(c.name) + ' this week">' + ks.map((k) => {
+    return '<span class="rp-wk" role="group" aria-label="Raids for ' + esc(c.name) + ' this week">' + ks.map((k) => {
       const done = didIt(wk, c.id, k), r = !done && S.raids.find((x) => x.wk === wk && x.raid === k && !x.st && x.who.includes(c.id));
       const inner = '<i aria-hidden="true">' + (done ? CK_SVG : '') + '</i>' + esc(RAID[k].n) + (r ? ' <small>' + DAYS[r.day] + '</small>' : '');
       return editable ? '<button type="button" class="rp-wr' + (done ? ' done' : '') + '" data-act="mark" data-id="' + c.id + '" data-v="' + k + '" data-k="wr' + c.id + k + '" aria-pressed="' + done + '" title="' + (done ? 'Done this week' : 'Tap when it is done') + '">' + inner + '</button>'
         : '<span class="rp-wr' + (done ? ' done' : '') + '">' + inner + '<span class="rp-vh">' + (done ? ' done' : ' not done yet') + '</span></span>';
     }).join('') + (ks.length ? '<b class="rp-wn2">' + n + '/' + ks.length + '</b>' : '<span class="rp-empty">No raids picked</span>') +
-      (editable ? '<button type="button" class="rp-mv rp-wpick" data-act="pickraids" data-id="' + c.id + '" data-k="pr' + c.id + '" aria-label="Raids of ' + esc(c.name) + '" title="Choose the weekly raids">' + PEN_SVG + 'Raids</button>' : '') + '</span>';
+      (editable ? '<button type="button" class="rp-mv rp-wpick" data-act="pickraids" data-id="' + c.id + '" data-k="pr' + c.id + '" aria-label="Raids for ' + esc(c.name) + '" title="Choose the weekly raids">' + PEN_SVG + 'Raids</button>' : '') + '</span>';
   }
   function pickDialog(c) {
     const on = weeklyOf(c), full = on.length >= WEEKLY;
@@ -694,7 +694,7 @@
     renderHead(); acct.querySelector('[data-k="friends"]').setAttribute('aria-expanded', 'true'); menuAt(); // the numbers on the button behind it
     const put = (q, h) => { const el = dlg.querySelector(q); if (el.fqh !== h) { el.fqh = h; el.innerHTML = h; } return el; }; // only what changed, so typing and focus stay
     const bt = put('[data-act="fqform"]', fq.add ? 'Cancel' : PLUS_SVG + 'Add a friend'); bt.classList.toggle('go', !fq.add); bt.classList.toggle('danger', fq.add);
-    const add = put('.rp-fqadd', fq.add ? '<form data-act="fqadd"><label for="rp-fqname">Type your friend\u2019s name and number</label><input id="rp-fqname" name="name" required maxlength="26" autocomplete="off" spellcheck="false" placeholder="Stu#1234" data-k="fqname"><button type="submit" class="rp-btn go">Send request</button></form>' + tagBox('in') : '');
+    const add = put('.rp-fqadd', fq.add ? '<form data-act="fqadd"><label for="rp-fqname">Type your friend\u2019s name and number</label><input id="rp-fqname" name="name" required maxlength="26" autocomplete="off" spellcheck="false" placeholder="Name#1234" data-k="fqname"><button type="submit" class="rp-btn go">Send request</button></form>' + tagBox('in') : '');
     const inp = add.querySelector('input'); if (inp && inp.value !== fq.name) inp.value = fq.name;
     put('.rp-fqmsg', fq.err ? '<p class="err" role="alert">' + esc(fq.err) + '</p>' : fq.sent ? '<p class="ok" role="status">' + OK_SVG + '<span>Request sent to <b>' + esc(fq.sent) + '</b>.</span></p>' : '');
     put('.rp-fqtabs', [['friends', 'Friends', '<small>' + friends().length + '</small>'], ['req', 'Requests', askBadge()]].map(([k, n, x]) => '<button type="button" data-act="fqtab" data-v="' + k + '" data-k="fqt' + k + '" id="rp-fqt-' + k + '" role="tab" aria-controls="rp-fqpane" aria-selected="' + (fq.tab === k) + '" tabindex="' + (fq.tab === k ? 0 : -1) + '">' + n + ' ' + x + '</button>').join(''));
@@ -707,7 +707,7 @@
       put('.rp-fqpane', '<label for="rp-fqfind" class="rp-vh">Search your friends</label><span class="rp-fqin">' + FIND_SVG + '<input id="rp-fqfind" type="text" maxlength="20" autocomplete="off" spellcheck="false" placeholder="Search your friends" data-k="fqfind"></span><div class="rp-others"></div>');
       const f = pane.querySelector('#rp-fqfind'); if (f.value !== fq.find) f.value = fq.find;
       const q = norm(fq.find), l = friends().filter((p) => !q || norm(p.name + ' ' + S.chars.filter((c) => c.pid === p.id).map((c) => c.name).join(' ')).includes(q));
-      pane.querySelector('.rp-others').innerHTML = l.length ? friendRows(l) : '<p class="rp-fqnone">' + (q ? 'No friend with that name.' : 'No friends yet. Tap \u201cAdd a friend\u201d. People in your groups show up here by themselves.') + '</p>';
+      pane.querySelector('.rp-others').innerHTML = l.length ? friendRows(l) : '<p class="rp-fqnone">' + (q ? 'No friend with that name.' : 'No friends yet. Tap \u201cAdd a friend\u201d. People in your groups show up here automatically.') + '</p>';
     }
     const lost = () => !dlg.contains(document.activeElement) || document.activeElement === dlg || document.activeElement.disabled; if (was && lost()) focusK(was); if (lost()) dlg.querySelector('.rp-x').focus({ preventScroll: true });
   }
@@ -737,10 +737,10 @@
   const PRIVACY = '<p>We keep your Discord ID, name and profile picture, plus what you type here: characters, groups, raids, free days and notes. People in your groups can see those. If you turn on Discord reminders, we also keep the link to that channel, which nobody can see. Friends you no longer share a group with only see your name, picture, characters, their weekly raids and open raids, until one of you removes the other. Someone who has your name and number can send you a friend request. They see your name and picture, but nothing else until you accept. We never get your email, password or messages.</p>' +
     '<p>It is stored with Cloudflare and used only to run this planner. Past weeks are deleted after about a month. One cookie keeps you logged in for 90 days.</p>';
   const myTag = () => me().name + '#' + S.tag; // what a friend types to add you
-  const tagBox = (cls) => '<div class="rp-tagbox ' + cls + '"><span><small>Your friend name</small><b>' + esc(me().name) + '<i>#' + S.tag + '</i></b></span><button type="button" class="rp-btn" data-act="copytag" data-k="copytag" aria-label="Copy ' + esc(myTag()) + '">Copy</button></div>';
+  const tagBox = (cls) => '<div class="rp-tagbox ' + cls + '"><span><small>Your name and number</small><b>' + esc(me().name) + '<i>#' + S.tag + '</i></b></span><button type="button" class="rp-btn" data-act="copytag" data-k="copytag" aria-label="Copy ' + esc(myTag()) + '">Copy</button></div>';
   function copyTag(b) {
     const done = () => { b.textContent = 'Copied'; toast('Copied ' + myTag() + '. Send it to your friend.'); setTimeout(() => { if (b.isConnected) b.textContent = 'Copy'; }, 2500); };
-    const old = () => { const i = document.createElement('input'); i.value = myTag(); i.className = 'rp-vh'; b.after(i); i.select(); let ok; try { ok = document.execCommand('copy'); } catch (e) { ok = false; } i.remove(); b.focus(); if (ok) done(); else toast('Your friend name is ' + myTag()); };
+    const old = () => { const i = document.createElement('input'); i.value = myTag(); i.className = 'rp-vh'; b.after(i); i.select(); let ok; try { ok = document.execCommand('copy'); } catch (e) { ok = false; } i.remove(); b.focus(); if (ok) done(); else toast('Your name and number: ' + myTag()); };
     try { navigator.clipboard.writeText(myTag()).then(done, old); } catch (e) { old(); }
   }
   function accountDialog() {
@@ -781,7 +781,7 @@
   function discordDialog(g) {
     const on = g.discord, size = gSize(g), n = size === 4 ? 'Serca' : 'Kazeros';
     const box = (k, t) => '<label class="rp-keep"><input type="checkbox" name="' + k + '"' + (!on || on[k] ? ' checked' : '') + '><span><b>' + t + '</b></span></label>';
-    openDlg(dHead('Discord reminders') + '<p class="rp-dsub">Posts in a channel of your own Discord server, for <b>' + esc(g.name) + '</b>. Only one person has to set it up.</p><form class="rp-dform" data-act="savediscord" data-id="' + g.id + '">' +
+    openDlg(dHead('Discord reminders') + '<p class="rp-dsub">Posts messages about <b>' + esc(g.name) + '</b> in a channel on your own Discord server. Only one person has to set it up.</p><form class="rp-dform" data-act="savediscord" data-id="' + g.id + '">' +
       (on ? '' : '<ol class="rp-steps"><li>In Discord, open <b>Edit Channel</b>, then <b>Integrations</b>, then <b>Webhooks</b>.</li><li>Tap <b>New Webhook</b>, then <b>Copy Webhook URL</b>.</li><li>Paste it here.</li></ol><label>Channel link<input name="hook" type="password" required maxlength="250" autocomplete="off" spellcheck="false" placeholder="https://discord.com/api/webhooks/..."></label>') +
       '<label>Your Lost Ark server<select name="tz">' + SEL + ZONES.map(([k, t, z]) => '<option value="' + k + '"' + (on && on.tz === k ? ' selected' : '') + '>' + t + ' (now ' + clock(z) + ')</option>').join('') + '</select></label>' +
       '<fieldset class="rp-dcopts"><legend>When should it post?</legend>' + box('new', 'When a raid is planned') + box('soon', '30 minutes before it starts') + '</fieldset>' +
@@ -813,7 +813,7 @@
   function rOut() {
     return '<div class="rp-box rp-login">' + (loginMsg ? '<p class="rp-warnline" role="alert">' + esc(loginMsg) + '</p>' : '') +
       '<h2>' + (invited ? 'You\u2019re invited to ' + esc(invited.name) + '!' : pending ? 'You\u2019re invited!' : 'Plan your raids with friends') + '</h2>' +
-      (invited ? '<p>' + invited.size + '-player group, ' + invited.n + ' of ' + invited.size + ' in it. Log in, pick your character, done.</p>' : '') +
+      (invited ? '<p>' + invited.size + '-player group, ' + invited.n + ' of ' + invited.size + ' in it. Log in, pick your character, and you\u2019re in.</p>' : '') +
       '<a class="rp-btn discord" href="' + API + '/auth/login' + (pending ? '?join=' + pending : '') + '">' + DISCORD + 'Log in with Discord</a>' +
       (pending ? '' : '<ol class="rp-steps"><li><b>Log in</b> with your Discord account.</li><li><b>Add your characters</b> on the Rosters tab.</li><li><b>Create a group</b> and send your friends the link.</li></ol>') +
       '<details class="rp-priv"><summary>Privacy: what we keep</summary>' + PRIVACY + '<p>You can delete all of it yourself at any time: tap your name, then Delete my data.</p></details></div>';
@@ -875,8 +875,8 @@
       case 'fqundo': { const n = (reqOut().find((x) => x.id === id) || {}).name; fq.sent = ''; act('askundo', { id }, { btn: b, then: () => { drawFriends(); toast('Request to ' + n + ' cancelled.'); } }); return; }
       case 'addfriend': { const g = G(id); if (g) friendDialog(g, +v); return; }
       case 'doaddfriend': { const g = G(id), c = C(v); if (!g || !c || !P(c.pid)) { closeDlg(); return; } const n = P(c.pid).name; act('addfriend', { id, char: v, pos: +b.dataset.pos }, { btn: b, then: () => { doneDlg('gr' + id + v); toast(n + ' is now in ' + g.name + ' with ' + c.name + '.', () => act('kick', { id, user: c.pid }, { msg: 'Undone.' })); } }); return; }
-      case 'unfriend': { const n = P(id).name; askSure('Remove ' + n + '?', 'You disappear from each other\u2019s friends list. You become friends again if you join a group together or one of you sends a request.', 'Remove friend', (btn) => act('unfriend', { id }, { btn, then: () => { openFr.delete(id); doneDlg('friends'); friendsDialog(); toast(n + ' was removed from your friends.'); } })); return; }
-      case 'noinvite': setPending(''); render(); focusK('jc'); toast('Invite put away. Open the link again if you change your mind.'); return;
+      case 'unfriend': { const n = P(id).name; askSure('Remove ' + n + '?', 'You disappear from each other\u2019s friends lists. You become friends again if you join a group together or one of you accepts a friend request.', 'Remove friend', (btn) => act('unfriend', { id }, { btn, then: () => { openFr.delete(id); doneDlg('friends'); friendsDialog(); toast(n + ' was removed from your friends.'); } })); return; }
+      case 'noinvite': setPending(''); render(); focusK('jc'); toast('Invite closed. Open the link again if you change your mind.'); return;
       case 'torosters': if (dlg.open) doneDlg(); view.addOpen = false; view.addChar = true; setTab('rosters'); focusK('an'); return;
       case 'copylink': { const i = dlg.querySelector('input'); i.select(); try { navigator.clipboard.writeText(i.value).then(() => { b.textContent = 'Copied'; }, () => document.execCommand('copy')); } catch (e) { document.execCommand('copy'); } return; }
       case 'close': closeDlg(); return;
@@ -911,7 +911,7 @@
         const nx = addWeeks(view.wk, 1);
         act('copyweek', { wk: view.wk }, { btn: b, then: (j) => {
           const ids = j.res.ids, n = ids.length; if (n) { view.wk = nx; render(); focusK('wk-1'); } else render();
-          toast(n ? 'Copied ' + plural(n, 'raid') + ' to ' + weekLabel(nx) + '. ' + (ids.some((i) => { const y = S.raids.find((q) => q.id === i); return y && y.own; }) ? 'Your picked teams are in. In group raids, the others join again.' : 'Your characters are in, the others join again.') : 'Those raids are already in next week.', n ? () => act('undocopy', { ids }, { msg: 'Undone.' }) : null);
+          toast(n ? 'Copied ' + plural(n, 'raid') + ' to ' + weekLabel(nx) + '. ' + (ids.some((i) => { const y = S.raids.find((q) => q.id === i); return y && y.own; }) ? 'Your picked teams are in. In group raids, the others need to join again.' : 'Your characters are in. The others need to join again.') : 'Those raids are already in next week.', n ? () => act('undocopy', { ids }, { msg: 'Undone.' }) : null);
         } }); return;
       }
       case 'free': { // blank -> free -> not free -> blank
@@ -1128,7 +1128,7 @@
     if (wkOffset(wk) > WK_AHEAD) { toast('That is too far ahead.'); return; }
     if (!copy && wk === r.wk && day === r.day) return;
     const where = DAYS_LONG[day] + (wk === r.wk ? '' : ', ' + fmtDay(dayDate(wk, day)));
-    if (copy) { pvDo('raidcopy', { id: r.id, wk, day }, (x) => RN(r) + ' copied to ' + where + '.' + (x.added < x.of ? ' ' + (x.added ? x.added + ' of ' + x.of + ' are in, the others' : 'Nobody is in yet, they') + ' already have this raid that week.' : ''), () => { view.wk = wk; }); return; }
+    if (copy) { pvDo('raidcopy', { id: r.id, wk, day }, (x) => RN(r) + ' copied to ' + where + '.' + (x.added < x.of ? ' ' + (x.added ? x.added + ' of ' + x.of + ' are in. The others' : 'Nobody is in yet. They') + ' already have this raid that week.' : ''), () => { view.wk = wk; }); return; }
     pvDo('raidmove', { id: r.id, wk, day }, (x) => RN(r) + ' moved to ' + where + '.' + (x.lost ? ' ' + plural(x.lost, 'player') + ' already did it that week and dropped out.' : ''), () => { view.wk = wk; }, null, wk === r.wk ? () => matesOf(r).filter((x) => !x.st).forEach((x) => { x.day = day; }) : null);
   }
 
@@ -1270,7 +1270,7 @@
     const card2 = (k) => myCards().find((x) => x.c === c.id && x.ks.includes(k) && x.k !== cr.key && !x.m.draft);
     box.innerHTML = show.map((k) => { const on = cr.ks.includes(k), pl = planned(c, k), own = mine && mine.find((y) => y.raid === k), other = pl && !own, was = card2(k); const go = gc && gc.filter((x) => okFor(x, k, bookedFor(view.wk, k))); let note = gr ? (go.length === gc.length ? 'Everyone can go' : go.length + ' of ' + gc.length + ' can go') + (go.length ? ' \u00b7 ' + bestDiff(k, go) : '') : RAID[k].s + ' players \u00b7 ' + bestDiff(k, [c]), off = '';
       if (own && own.st) off = '\u2713 Done'; else if (didIt(view.wk, c.id, k) && !pl) off = '\u2713 Done this week'; else if (other && !(cr.rid && canTick(pl) && !pl.st)) off = 'Already on ' + DAYS_LONG[pl.day]; else if (was && !cr.rid && !cr.key) off = 'You already made a card'; else if (!on && size && RAID[k].s !== size) off = RAID[k].s + ' players, so not on the same card';
-      if (!off && other) note = 'Now on ' + DAYS_LONG[pl.day] + ', moves to this card'; else if (!off && was && !on) note = 'Has its own card, moves to this one';
+      if (!off && other) note = 'Now on ' + DAYS_LONG[pl.day] + '. Moves to this card'; else if (!off && was && !on) note = 'Has its own card. Moves to this one';
       return '<button type="button" data-act="pvwcrk" data-v="' + k + '" data-k="t' + k + '" aria-pressed="' + on + '"' + (off ? ' disabled' : '') + '>' + (on ? '<i class="ck" aria-hidden="true">' + CK_SVG + '</i>' : '') + '<b>' + esc(RAID[k].n) + '</b><small>' + (off || note) + '</small></button>'; }).join('') + (!cr.all && can.some((k) => !wl.includes(k)) ? '<button type="button" class="rp-link" data-act="pvwcrall" data-k="tall">Show all raids</button>' : '');
     dlg.querySelector('.rp-crdiff').innerHTML = cr.ks.filter((k) => !cr.rid || !cr.was.includes(k)).map((k) => { // the hardest one everybody can do is picked for you
       const go = gc && gc.filter((x) => okFor(x, k, bookedFor(view.wk, k))), cur = cr.df[k] || (cr.key ? cardOf('tc' + cr.key).diffs[k] : cr.rid && bestDiff(k, S.raids.find((y) => y.id === cr.rid).who.map(C))) || bestDiff(k, go && go.length ? go : [c]);
@@ -1330,7 +1330,7 @@
   }
   function whoDialog(key, back, fresh) {
     const x = myCards().find((c) => c.k === key); if (!x) return; wd = { key, x, back, fresh, on: x.who.slice(1) };
-    openDlg(dHead('Who goes to ' + names2(x.ks) + ' with ' + esc(C(x.c).name) + '?') + '<p class="rp-dsub">Tick your friends and pick their character. You only see characters that still need ' + (x.ks.length > 1 ? 'these raids' : 'this raid') + '.' + (x.group ? ' This only changes this raid, not the group ' + esc(G(x.group).name) + '.' : '') + '</p><ul class="rp-wl"></ul><p class="rp-qn" role="status"></p><div class="rp-svg"><label class="rp-keep"><input type="checkbox" data-sg="1"><span><b>Save these people as a group</b><small>You’ll find it on the Groups tab and can use it again.</small></span></label><label class="nm" hidden>Group name<input name="sgname" maxlength="24" autocomplete="off" placeholder="e.g. Thursday static"></label></div><div class="rp-row"><button type="button" class="rp-btn go" data-act="pvwok">' + (fresh ? fresh.day != null ? 'Plan it on ' + DAYS_LONG[fresh.day] : 'Create raid' : 'Done') + '</button><button type="button" class="rp-btn" data-act="close">Cancel</button></div>');
+    openDlg(dHead('Who goes to ' + names2(x.ks) + ' with ' + esc(C(x.c).name) + '?') + '<p class="rp-dsub">Tick your friends and pick their characters. You only see characters that still need ' + (x.ks.length > 1 ? 'these raids' : 'this raid') + '.' + (x.group ? ' This only changes this raid, not the group ' + esc(G(x.group).name) + '.' : '') + '</p><ul class="rp-wl"></ul><p class="rp-qn" role="status"></p><div class="rp-svg"><label class="rp-keep"><input type="checkbox" data-sg="1"><span><b>Save these people as a group</b><small>You’ll find it on the Groups tab and can use it again.</small></span></label><label class="nm" hidden>Group name<input name="sgname" maxlength="24" autocomplete="off" placeholder="e.g. Thursday static"></label></div><div class="rp-row"><button type="button" class="rp-btn go" data-act="pvwok">' + (fresh ? fresh.day != null ? 'Plan it on ' + DAYS_LONG[fresh.day] : 'Create raid' : 'Done') + '</button><button type="button" class="rp-btn" data-act="close">Cancel</button></div>');
     whoDraw(); const f = dlg.querySelector('.rp-wl input'); if (f) f.focus();
   }
   async function okWho() {
