@@ -918,3 +918,14 @@
 #raids .rp-fqb { display: flex; gap: 6px; margin-left: auto; } #raids .rp-fqb .rp-btn { min-height: 34px; padding: 0 11px; margin: 0; font-size: var(--fs-88); } #raids .rp-fqnone { margin: 0; padding: 12px 4px; color: var(--text-dim); }
 @media (pointer: coarse) { #raids .rp-dlg.fq .rp-dhead .rp-btn, #raids .rp-fqb .rp-btn, #raids .rp-dlg.fq .rp-x, #raids .rp-fqtabs button { min-height: 40px; } }
 @media (max-width: 360px) { #raids .rp-dlg.fq .rp-dhead .rp-btn { padding: 0 9px 0 7px; } }
+
+/* Your number, so friends can add you */
+#raids .rp-acct .rp-mynum { margin-left: -4px; flex: none; font-size: var(--fs-80); font-weight: 600; color: var(--text-dim); font-variant-numeric: tabular-nums; } #raids .rp-acct:has(.rp-mynum) { max-width: 240px; }
+#raids .rp-tagbox { display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 12px; border: 1px solid var(--line); border-radius: var(--r-md); background: #26262b; } #raids .rp-tagbox > span { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; line-height: 1.35; } #raids .rp-tagbox small { color: var(--text-dim); font-size: var(--fs-80); } #raids .rp-tagbox b { overflow-wrap: anywhere; } #raids .rp-tagbox i { font-style: normal; color: var(--gold); font-variant-numeric: tabular-nums; } #raids .rp-dlg .rp-tagbox .rp-btn { min-height: 36px; min-width: 76px; margin: 0; padding: 0 12px; font-size: var(--fs-88); justify-content: center; }
+#raids .rp-tagbox.in { margin: 0 0 12px; } #raids .rp-taghelp { margin: 8px 2px 16px; font-size: var(--fs-88); line-height: 1.45; color: var(--text-dim); }
+@media (min-width: 641px) { #raids .rp-info { margin-right: 18px; } } /* room, so you don't touch it on the way to Friends */
+@media (max-width: 480px) { /* phones: the number goes under the name, a long name gets dots, the number never does */
+  #raids #rp-acct { gap: 6px; } #raids .rp-acct:has(.rp-mynum) { flex: 0 1 auto; min-width: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 6px; padding: 3px 12px 3px 5px; line-height: 1.15; font-size: 0.82rem; }
+  #raids .rp-acct:has(.rp-mynum) > .rp-pd { grid-row: 1 / 3; } #raids #rp-acct .rp-acct:has(.rp-mynum) > span { grid-column: 2; max-width: none; line-height: 1.2; text-align: left; } #raids .rp-acct .rp-mynum { grid-column: 2; margin: 0; font-size: 0.74rem; line-height: 1.2; text-align: left; } #raids .rp-acct:has(.rp-mynum) > svg, #raids .rp-frtop svg.rp-dn { display: none; }
+}
+@media (max-width: 360px) { #raids .rp-acct:has(.rp-mynum) { padding: 3px 11px; } #raids .rp-acct:has(.rp-mynum) > .rp-pd { display: none; } }

@@ -209,14 +209,15 @@
   document.addEventListener('pointerover', (e) => { // hover, mouse only
     if (e.pointerType !== 'mouse' || infoPin) return;
     const over = e.target.closest && e.target.closest('.rp-info, .rp-infobox');
-    if (over) { clearTimeout(infoT); if (info.hidden) showInfo(true); } else if (!info.hidden) { clearTimeout(infoT); infoT = setTimeout(() => showInfo(false), 200); }
+    if (over) { clearTimeout(infoT); if (info.hidden) infoT = setTimeout(() => showInfo(true), 200); return; } // rest on it for a moment: passing by on the way to Friends does nothing
+    clearTimeout(infoT); if (!info.hidden) { if (e.target.closest && e.target.closest('.rp-acct')) showInfo(false); else infoT = setTimeout(() => showInfo(false), 200); }
   });
   document.addEventListener('pointerdown', (e) => { if (!info.hidden && !e.target.closest('.rp-info, .rp-infobox')) showInfo(false); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !info.hidden) showInfo(false); });
   function renderHead() {
     root.classList.toggle('rp-in', mode === 'in');
     if (mode !== 'in') showInfo(false);
-    acct.innerHTML = mode === 'in' ? '<button type="button" class="rp-info" data-act="info" data-k="info" aria-expanded="' + !info.hidden + '" aria-controls="rp-infobox" aria-label="How it works"><span aria-hidden="true">i</span></button><button type="button" class="rp-acct rp-frtop" data-act="friends" data-k="friends" aria-haspopup="dialog" aria-expanded="false">' + PEOPLE_SVG + '<span>Friends</span><small>' + friends().length + '</small>' + askBadge() + '<svg viewBox="0 0 24 24" class="rp-dn" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button><button type="button" class="rp-acct" data-act="account" data-k="acct" aria-haspopup="dialog" aria-expanded="false" aria-label="Your account: ' + esc(me().name) + '">' + dot(me()) + '<span>' + esc(me().name) + '</span><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>' : '';
+    acct.innerHTML = mode === 'in' ? '<button type="button" class="rp-info" data-act="info" data-k="info" aria-expanded="' + !info.hidden + '" aria-controls="rp-infobox" aria-label="How it works"><span aria-hidden="true">i</span></button><button type="button" class="rp-acct rp-frtop" data-act="friends" data-k="friends" aria-haspopup="dialog" aria-expanded="false">' + PEOPLE_SVG + '<span>Friends</span><small>' + friends().length + '</small>' + askBadge() + '<svg viewBox="0 0 24 24" class="rp-dn" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button><button type="button" class="rp-acct" data-act="account" data-k="acct" aria-haspopup="dialog" aria-expanded="false" aria-label="Your account: ' + esc(me().name) + ' #' + S.tag + '">' + dot(me()) + '<span>' + esc(me().name) + '</span><small class="rp-mynum">#' + S.tag + '</small><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>' : '';
     if (mode !== 'in') { head.innerHTML = ''; return; }
     head.innerHTML = '<div class="rp-tabs" role="tablist" aria-label="Raid planner">' + TABS.map(([k, n]) =>
       '<button type="button" role="tab" id="rp-tab-' + k + '" aria-controls="rp-view" aria-selected="' + (view.tab === k) + '" tabindex="' + (view.tab === k ? 0 : -1) + '" data-tab="' + k + '">' + n + '</button>').join('') + '</div>' + inviteBar();
@@ -693,7 +694,7 @@
     renderHead(); acct.querySelector('[data-k="friends"]').setAttribute('aria-expanded', 'true'); menuAt(); // the numbers on the button behind it
     const put = (q, h) => { const el = dlg.querySelector(q); if (el.fqh !== h) { el.fqh = h; el.innerHTML = h; } return el; }; // only what changed, so typing and focus stay
     const bt = put('[data-act="fqform"]', fq.add ? 'Cancel' : PLUS_SVG + 'Add a friend'); bt.classList.toggle('go', !fq.add); bt.classList.toggle('danger', fq.add);
-    const add = put('.rp-fqadd', fq.add ? '<form data-act="fqadd"><label for="rp-fqname">Who do you want to add?</label><input id="rp-fqname" name="name" required maxlength="20" autocomplete="off" spellcheck="false" placeholder="Their full name" data-k="fqname"><button type="submit" class="rp-btn go">Send request</button></form>' : '');
+    const add = put('.rp-fqadd', fq.add ? '<form data-act="fqadd"><label for="rp-fqname">Type your friend\u2019s name and number</label><input id="rp-fqname" name="name" required maxlength="26" autocomplete="off" spellcheck="false" placeholder="Stu#1234" data-k="fqname"><button type="submit" class="rp-btn go">Send request</button></form>' + tagBox('in') : '');
     const inp = add.querySelector('input'); if (inp && inp.value !== fq.name) inp.value = fq.name;
     put('.rp-fqmsg', fq.err ? '<p class="err" role="alert">' + esc(fq.err) + '</p>' : fq.sent ? '<p class="ok" role="status">' + OK_SVG + '<span>Request sent to <b>' + esc(fq.sent) + '</b>.</span></p>' : '');
     put('.rp-fqtabs', [['friends', 'Friends', '<small>' + friends().length + '</small>'], ['req', 'Requests', askBadge()]].map(([k, n, x]) => '<button type="button" data-act="fqtab" data-v="' + k + '" data-k="fqt' + k + '" id="rp-fqt-' + k + '" role="tab" aria-controls="rp-fqpane" aria-selected="' + (fq.tab === k) + '" tabindex="' + (fq.tab === k ? 0 : -1) + '">' + n + ' ' + x + '</button>').join(''));
@@ -733,10 +734,18 @@
       '<div class="rp-row"><button type="submit" class="rp-btn go">Save</button><button type="button" class="rp-btn" data-act="close">Cancel</button></div></form>');
     const i = dlg.querySelector('input'); i.focus(); i.select();
   }
-  const PRIVACY = '<p>We keep your Discord ID, name and profile picture, plus what you type here: characters, groups, raids, free days and notes. People in your groups can see those. If you turn on Discord reminders, we also keep the link to that channel, which nobody can see. Friends you no longer share a group with only see your name, picture, characters, their weekly raids and open raids, until one of you removes the other. Someone who knows your exact name here can send you a friend request. They see your name and picture, but nothing else until you accept. We never get your email, password or messages.</p>' +
+  const PRIVACY = '<p>We keep your Discord ID, name and profile picture, plus what you type here: characters, groups, raids, free days and notes. People in your groups can see those. If you turn on Discord reminders, we also keep the link to that channel, which nobody can see. Friends you no longer share a group with only see your name, picture, characters, their weekly raids and open raids, until one of you removes the other. Someone who has your name and number can send you a friend request. They see your name and picture, but nothing else until you accept. We never get your email, password or messages.</p>' +
     '<p>It is stored with Cloudflare and used only to run this planner. Past weeks are deleted after about a month. One cookie keeps you logged in for 90 days.</p>';
+  const myTag = () => me().name + '#' + S.tag; // what a friend types to add you
+  const tagBox = (cls) => '<div class="rp-tagbox ' + cls + '"><span><small>Your friend name</small><b>' + esc(me().name) + '<i>#' + S.tag + '</i></b></span><button type="button" class="rp-btn" data-act="copytag" data-k="copytag" aria-label="Copy ' + esc(myTag()) + '">Copy</button></div>';
+  function copyTag(b) {
+    const done = () => { b.textContent = 'Copied'; toast('Copied ' + myTag() + '. Send it to your friend.'); setTimeout(() => { if (b.isConnected) b.textContent = 'Copy'; }, 2500); };
+    const old = () => { const i = document.createElement('input'); i.value = myTag(); i.className = 'rp-vh'; b.after(i); i.select(); let ok; try { ok = document.execCommand('copy'); } catch (e) { ok = false; } i.remove(); b.focus(); if (ok) done(); else toast('Your friend name is ' + myTag()); };
+    try { navigator.clipboard.writeText(myTag()).then(done, old); } catch (e) { old(); }
+  }
   function accountDialog() {
     openDlg(dHead('Your account') + '<div class="rp-meline">' + dot(me()) + '<span><b>' + esc(me().name) + '</b><small>Logged in with Discord</small></span></div>' +
+      tagBox('') + '<p class="rp-taghelp">Send this to a friend so they can add you. Only you can see your number.</p>' +
       '<form class="rp-dform" data-act="setname"><label for="rp-myname">Name your friends see</label><div class="rp-nameline"><input id="rp-myname" name="name" required maxlength="20" autocomplete="off" value="' + esc(me().name) + '"><button type="submit" class="rp-btn go">Save</button></div></form>' +
       '<div class="rp-mlist"><details class="rp-priv"><summary><svg class="mi" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/></svg><span>Privacy: what we keep</span><span class="rp-chev" aria-hidden="true"></span></summary>' + PRIVACY + '</details>' +
       '<button type="button" class="rp-mi" data-act="logout"><svg class="mi" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9"/></svg><span>Log out</span></button>' +
@@ -858,6 +867,7 @@
       case 'openinvite': openInvite(pending); return;
       case 'friend': if (!openFr.delete(id)) openFr.add(id); drawFriends(); return;
       case 'friends': friendsDialog(); return;
+      case 'copytag': copyTag(b); return;
       case 'fqform': Object.assign(fq, { add: !fq.add, name: '', err: '', sent: '' }); drawFriends(); dlg.scrollTop = 0; if (fq.add) dlg.querySelector('#rp-fqname').focus(); return;
       case 'fqtab': Object.assign(fq, { tab: v, find: '', sent: '' }); drawFriends(); focusK('fqt' + v); dlg.scrollTop = 0; return;
       case 'fqyes': { const n = (reqIn().find((x) => x.id === id) || {}).name; act('askyes', { id }, { btn: b, then: () => { drawFriends(); toast('You and ' + n + ' are now friends.'); } }); return; }
