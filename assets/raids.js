@@ -337,7 +337,7 @@
   }
 
   /* ---------- Weekly raids: what each character has done this week and what is left ---------- */
-  const WEEKLY = 3; // raids per character per week that give gold
+  const WEEKLY = 4, START_WITH = 3; // how many weekly raids you can pick per character, and how many we suggest (3 give gold)
   const marked = (wk, cid, k) => (((S.marks || {})[wk] || {})[cid] || []).includes(k);
   const doneRaid = (wk, cid, k) => S.raids.find((r) => r.wk === wk && r.raid === k && r.st === 'done' && r.who.includes(cid));
   const didIt = (wk, cid, k) => marked(wk, cid, k) || !!doneRaid(wk, cid, k);
@@ -347,7 +347,7 @@
     const top = (r) => Math.max(...Object.entries(r.d).filter(([n, v]) => c.ilvl >= v && !/^Extreme/.test(n)).map(([, v]) => v), 0);
     const wk = startWeek(), sure = (k) => didIt(wk, c.id, k) ? 2 : S.raids.some((x) => x.wk === wk && x.raid === k && !x.st && x.who.includes(c.id)) ? 1 : 0;
     const hard = canDo(c).map((r) => [r.k, top(r)]).sort((a, b) => b[1] - a[1]).map((x) => x[0]);
-    const three = hard.slice().sort((a, b) => sure(b) - sure(a)).slice(0, WEEKLY); return hard.filter((k) => three.includes(k));
+    const n = Math.min(WEEKLY, Math.max(START_WITH, hard.filter(sure).length)), first = hard.slice().sort((a, b) => sure(b) - sure(a)).slice(0, n); return hard.filter((k) => first.includes(k));
   }
   function weekRow(c, editable) {
     const wk = startWeek(), base = weeklyOf(c), ks = base.concat(RAIDS.map((r) => r.k).filter((k) => !base.includes(k) && didIt(wk, c.id, k)));
