@@ -147,7 +147,11 @@
     if (!r.ok) { const x = new Error(j.error === 'login' ? 'Please log in again.' : j.error || 'Something went wrong.'); x.status = r.status; x.out = j.error === 'login'; throw x; }
     return j;
   }
-  function setState(st) { S = st; loadCards(); mode = 'in'; lastSync = Date.now(); if (!dlg.open) render(); else redraw(); }
+  function setState(st) {
+    const said = S && (S.reqOut || []).filter((x) => (st.friends || []).includes(x.id)).map((x) => x.name); // friend requests someone just accepted
+    S = st; loadCards(); mode = 'in'; lastSync = Date.now(); if (!dlg.open) render(); else redraw();
+    if (said && said.length) toast('You and ' + said.join(' and ') + ' are now friends.');
+  }
   // One change at a time, in the order you tapped. Only the last answer is shown, so quick taps never flicker back.
   function send(a, q) {
     waiting++; sent++;
@@ -212,7 +216,7 @@
   function renderHead() {
     root.classList.toggle('rp-in', mode === 'in');
     if (mode !== 'in') showInfo(false);
-    acct.innerHTML = mode === 'in' ? '<button type="button" class="rp-info" data-act="info" data-k="info" aria-expanded="' + !info.hidden + '" aria-controls="rp-infobox" aria-label="How it works"><span aria-hidden="true">i</span></button><button type="button" class="rp-acct rp-frtop" data-act="friends" data-k="friends" aria-haspopup="dialog" aria-expanded="false">' + PEOPLE_SVG + '<span>Friends</span><small>' + friends().length + '</small><svg viewBox="0 0 24 24" class="rp-dn" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button><button type="button" class="rp-acct" data-act="account" data-k="acct" aria-haspopup="dialog" aria-expanded="false" aria-label="Your account: ' + esc(me().name) + '">' + dot(me()) + '<span>' + esc(me().name) + '</span><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>' : '';
+    acct.innerHTML = mode === 'in' ? '<button type="button" class="rp-info" data-act="info" data-k="info" aria-expanded="' + !info.hidden + '" aria-controls="rp-infobox" aria-label="How it works"><span aria-hidden="true">i</span></button><button type="button" class="rp-acct rp-frtop" data-act="friends" data-k="friends" aria-haspopup="dialog" aria-expanded="false">' + PEOPLE_SVG + '<span>Friends</span><small>' + friends().length + '</small>' + askBadge() + '<svg viewBox="0 0 24 24" class="rp-dn" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button><button type="button" class="rp-acct" data-act="account" data-k="acct" aria-haspopup="dialog" aria-expanded="false" aria-label="Your account: ' + esc(me().name) + '">' + dot(me()) + '<span>' + esc(me().name) + '</span><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>' : '';
     if (mode !== 'in') { head.innerHTML = ''; return; }
     head.innerHTML = '<div class="rp-tabs" role="tablist" aria-label="Raid planner">' + TABS.map(([k, n]) =>
       '<button type="button" role="tab" id="rp-tab-' + k + '" aria-controls="rp-view" aria-selected="' + (view.tab === k) + '" tabindex="' + (view.tab === k ? 0 : -1) + '" data-tab="' + k + '">' + n + '</button>').join('') + '</div>' + inviteBar();
@@ -535,7 +539,7 @@
   }
   function openDlg(html, back) {
     if (!dlg.open) dlgReturn = back || document.activeElement;
-    root.appendChild(tEl); raidOpen = null; dlg.classList.remove('raid', 'menu'); dlg.style.top = dlg.style.right = dlg.style.maxHeight = ''; dlg.innerHTML = html;
+    root.appendChild(tEl); raidOpen = null; dlg.classList.remove('raid', 'menu', 'fq'); dlg.style.top = dlg.style.right = dlg.style.maxHeight = ''; dlg.innerHTML = html;
     if (!dlg.open) dlg.showModal();
     const f = dlg.querySelector('form select, .rp-jc:not([disabled]), .rp-row button'); if (f) f.focus();
   }
@@ -672,20 +676,45 @@
   }
   function asMenu(k) { dlg.classList.add('menu'); dlg.dataset.from = k; const b = acct.querySelector('[data-k="' + k + '"]'); if (b) b.setAttribute('aria-expanded', 'true'); menuAt(); }
   addEventListener('resize', menuAt); addEventListener('scroll', menuAt, { passive: true });
+  // The Friends menu: add someone by name, your friends, and requests
+  const fq = { tab: 'friends', add: false, name: '', find: '', err: '', sent: '' }, reqIn = () => S.reqIn || [], reqOut = () => S.reqOut || [];
+  const askBadge = () => { const n = reqIn().length; return n ? '<em class="rp-fqn" aria-hidden="true">' + n + '</em><span class="rp-vh">, ' + plural(n, 'new request') + '</span>' : ''; };
+  const FIND_SVG = '<svg class="fi" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M10.5 17a6.5 6.5 0 100-13 6.5 6.5 0 000 13zM20 20l-4.8-4.8"/></svg>';
+  const OK_SVG = '<svg class="fi" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
   function friendsDialog() {
-    openDlg(dHead('Your friends <small>' + friends().length + '</small>') + '<p class="rp-dsub">Everyone you share a group with appears here automatically. Tap a friend to see their characters.</p><div class="rp-others"></div>');
-    drawFriends(); asMenu('friends'); dlg.querySelector('.rp-x').focus({ preventScroll: true }); dlg.scrollTop = 0;
+    Object.assign(fq, { tab: reqIn().length ? 'req' : 'friends', add: false, name: '', find: '', err: '', sent: '' });
+    openDlg(dHead('Friends') + '<div class="rp-fqadd"></div><div class="rp-fqmsg"></div><div class="rp-fqtabs" role="tablist" aria-label="Friends"></div><div class="rp-fqpane" id="rp-fqpane" role="tabpanel"></div>');
+    dlg.querySelector('.rp-dhead .rp-x').insertAdjacentHTML('beforebegin', '<button type="button" class="rp-btn" data-act="fqform" data-k="fqform"></button>');
+    asMenu('friends'); dlg.classList.add('fq'); drawFriends(); (dlg.querySelector('[data-act="fqyes"]') || dlg.querySelector('.rp-x')).focus({ preventScroll: true }); dlg.scrollTop = 0;
   }
-  function drawFriends() { // also when something changed while the list is open
-    const box = dlg.open && dlg.querySelector('.rp-others'); if (!box) return;
-    const l = friends(), k = dlg.contains(document.activeElement) && document.activeElement.dataset.k;
-    box.innerHTML = l.length ? l.map((p) => {
-      const cs = S.chars.filter((c) => c.pid === p.id).sort(byMain), m = cs[0], on = openFr.has(p.id);
-      return '<section class="rp-box small rp-fr" style="--c:' + p.color + '"><h3><button type="button" class="rp-frbtn" data-act="friend" data-id="' + p.id + '" data-k="fr-' + p.id + '" aria-expanded="' + on + '">' + dot(p) + '<span class="rp-cn"><b>' + esc(p.name) + '</b><small>' + (m ? classIcon(m.cls, 18) + esc(m.name) + ' \u00b7 ' + m.ilvl : 'No characters yet') + '</small></span>' + (m ? roleIcon(m.role) : '') + '<span class="rp-chev" aria-hidden="true"></span></button></h3>' +
-        (on ? (cs.length ? '<ul class="rp-chars">' + cs.map((c) => charRow(c, false, inGroups(c.id))).join('') + '</ul>' : '<p class="rp-empty">No characters yet</p>') + (shareGroup(p.id) ? '' : '<button type="button" class="rp-btn danger rp-unfr" data-act="unfriend" data-id="' + p.id + '" data-k="uf' + p.id + '">' + X_SVG + 'Remove ' + esc(p.name) + ' from friends</button>') : '') + '</section>';
-    }).join('') : '<p class="rp-empty">No friends yet. As soon as you are in a group with someone, they show up here.</p>';
-    if (k) focusK(k);
+  function drawFriends() { // also when something changed while the menu is open
+    if (!dlg.open || !dlg.classList.contains('fq')) return;
+    const was = dlg.contains(document.activeElement) && document.activeElement.dataset.k;
+    renderHead(); acct.querySelector('[data-k="friends"]').setAttribute('aria-expanded', 'true'); menuAt(); // the numbers on the button behind it
+    const put = (q, h) => { const el = dlg.querySelector(q); if (el.fqh !== h) { el.fqh = h; el.innerHTML = h; } return el; }; // only what changed, so typing and focus stay
+    const bt = put('[data-act="fqform"]', fq.add ? 'Cancel' : PLUS_SVG + 'Add a friend'); bt.classList.toggle('go', !fq.add); bt.classList.toggle('danger', fq.add);
+    const add = put('.rp-fqadd', fq.add ? '<form data-act="fqadd"><label for="rp-fqname">Who do you want to add?</label><input id="rp-fqname" name="name" required maxlength="20" autocomplete="off" spellcheck="false" placeholder="Their full name" data-k="fqname"><button type="submit" class="rp-btn go">Send request</button></form>' : '');
+    const inp = add.querySelector('input'); if (inp && inp.value !== fq.name) inp.value = fq.name;
+    put('.rp-fqmsg', fq.err ? '<p class="err" role="alert">' + esc(fq.err) + '</p>' : fq.sent ? '<p class="ok" role="status">' + OK_SVG + '<span>Request sent to <b>' + esc(fq.sent) + '</b>.</span></p>' : '');
+    put('.rp-fqtabs', [['friends', 'Friends', '<small>' + friends().length + '</small>'], ['req', 'Requests', askBadge()]].map(([k, n, x]) => '<button type="button" data-act="fqtab" data-v="' + k + '" data-k="fqt' + k + '" id="rp-fqt-' + k + '" role="tab" aria-controls="rp-fqpane" aria-selected="' + (fq.tab === k) + '" tabindex="' + (fq.tab === k ? 0 : -1) + '">' + n + ' ' + x + '</button>').join(''));
+    const pane = dlg.querySelector('.rp-fqpane'); pane.setAttribute('aria-labelledby', 'rp-fqt-' + fq.tab); if (pane.dataset.v !== fq.tab) { pane.dataset.v = fq.tab; pane.fqh = null; }
+    const row = (p, cls, note, btns) => '<div class="rp-fqr ' + cls + '">' + dot(p) + '<span class="rp-cn"><b>' + esc(p.name) + '</b><small>' + note + '</small></span><span class="rp-fqb">' + btns + '</span></div>';
+    const btn = (p, a, cls, t, say) => '<button type="button" class="rp-btn ' + cls + '" data-act="' + a + '" data-id="' + p.id + '" data-k="' + a + p.id + '" aria-label="' + say + ' ' + esc(p.name) + '">' + t + '</button>';
+    if (fq.tab === 'req') put('.rp-fqpane', reqIn().map((p) => row(p, 'new', 'New request', btn(p, 'fqyes', 'go', 'Accept', 'Accept') + btn(p, 'fqno', 'danger', 'Decline', 'Decline'))).join('') +
+      reqOut().map((p) => row(p, 'wait', 'Waiting for an answer', btn(p, 'fqundo', 'danger', 'Cancel', 'Cancel the request to'))).join('') || '<p class="rp-fqnone">No requests right now.</p>');
+    else {
+      put('.rp-fqpane', '<label for="rp-fqfind" class="rp-vh">Search your friends</label><span class="rp-fqin">' + FIND_SVG + '<input id="rp-fqfind" type="text" maxlength="20" autocomplete="off" spellcheck="false" placeholder="Search your friends" data-k="fqfind"></span><div class="rp-others"></div>');
+      const f = pane.querySelector('#rp-fqfind'); if (f.value !== fq.find) f.value = fq.find;
+      const q = norm(fq.find), l = friends().filter((p) => !q || norm(p.name + ' ' + S.chars.filter((c) => c.pid === p.id).map((c) => c.name).join(' ')).includes(q));
+      pane.querySelector('.rp-others').innerHTML = l.length ? friendRows(l) : '<p class="rp-fqnone">' + (q ? 'No friend with that name.' : 'No friends yet. Tap \u201cAdd a friend\u201d. People in your groups show up here by themselves.') + '</p>';
+    }
+    const lost = () => !dlg.contains(document.activeElement) || document.activeElement === dlg || document.activeElement.disabled; if (was && lost()) focusK(was); if (lost()) dlg.querySelector('.rp-x').focus({ preventScroll: true });
   }
+  const friendRows = (l) => l.map((p) => {
+    const cs = S.chars.filter((c) => c.pid === p.id).sort(byMain), m = cs[0], on = openFr.has(p.id);
+    return '<section class="rp-box small rp-fr" style="--c:' + p.color + '"><h3><button type="button" class="rp-frbtn" data-act="friend" data-id="' + p.id + '" data-k="fr-' + p.id + '" aria-expanded="' + on + '">' + dot(p) + '<span class="rp-cn"><b>' + esc(p.name) + '</b><small>' + (m ? classIcon(m.cls, 18) + esc(m.name) + ' \u00b7 ' + m.ilvl : 'No characters yet') + '</small></span>' + (m ? roleIcon(m.role) : '') + '<span class="rp-chev" aria-hidden="true"></span></button></h3>' +
+      (on ? (cs.length ? '<ul class="rp-chars">' + cs.map((c) => charRow(c, false, inGroups(c.id))).join('') + '</ul>' : '<p class="rp-empty">No characters yet</p>') + (shareGroup(p.id) ? '' : '<button type="button" class="rp-btn danger rp-unfr" data-act="unfriend" data-id="' + p.id + '" data-k="uf' + p.id + '">' + X_SVG + 'Remove ' + esc(p.name) + ' from friends</button>') : '') + '</section>';
+  }).join('');
   function friendDialog(g, i) {
     const l = friends().filter((p) => !inG(g, p.id) && mainOf(p.id));
     const pick = (c, inner, k) => '<button type="button" class="rp-jc" data-act="doaddfriend" data-id="' + g.id + '" data-v="' + c.id + '" data-pos="' + i + '">' + inner + roleIcon(c.role) + (k || '') + '</button>';
@@ -704,7 +733,7 @@
       '<div class="rp-row"><button type="submit" class="rp-btn go">Save</button><button type="button" class="rp-btn" data-act="close">Cancel</button></div></form>');
     const i = dlg.querySelector('input'); i.focus(); i.select();
   }
-  const PRIVACY = '<p>We keep your Discord ID, name and profile picture, plus what you type here: characters, groups, raids, free days and notes. People in your groups can see those. If you turn on Discord reminders, we also keep the link to that channel, which nobody can see. Friends you no longer share a group with only see your name, picture, characters, their weekly raids and open raids, until one of you removes the other. We never get your email, password or messages.</p>' +
+  const PRIVACY = '<p>We keep your Discord ID, name and profile picture, plus what you type here: characters, groups, raids, free days and notes. People in your groups can see those. If you turn on Discord reminders, we also keep the link to that channel, which nobody can see. Friends you no longer share a group with only see your name, picture, characters, their weekly raids and open raids, until one of you removes the other. Someone who knows your exact name here can send you a friend request. They see your name and picture, but nothing else until you accept. We never get your email, password or messages.</p>' +
     '<p>It is stored with Cloudflare and used only to run this planner. Past weeks are deleted after about a month. One cookie keeps you logged in for 90 days.</p>';
   function accountDialog() {
     openDlg(dHead('Your account') + '<div class="rp-meline">' + dot(me()) + '<span><b>' + esc(me().name) + '</b><small>Logged in with Discord</small></span></div>' +
@@ -829,9 +858,14 @@
       case 'openinvite': openInvite(pending); return;
       case 'friend': if (!openFr.delete(id)) openFr.add(id); drawFriends(); return;
       case 'friends': friendsDialog(); return;
+      case 'fqform': Object.assign(fq, { add: !fq.add, name: '', err: '', sent: '' }); drawFriends(); dlg.scrollTop = 0; if (fq.add) dlg.querySelector('#rp-fqname').focus(); return;
+      case 'fqtab': Object.assign(fq, { tab: v, find: '', sent: '' }); drawFriends(); focusK('fqt' + v); dlg.scrollTop = 0; return;
+      case 'fqyes': { const n = (reqIn().find((x) => x.id === id) || {}).name; act('askyes', { id }, { btn: b, then: () => { drawFriends(); toast('You and ' + n + ' are now friends.'); } }); return; }
+      case 'fqno': { const n = (reqIn().find((x) => x.id === id) || {}).name; act('askno', { id }, { btn: b, then: () => { drawFriends(); toast('You declined ' + n + '. They are not told.'); } }); return; }
+      case 'fqundo': { const n = (reqOut().find((x) => x.id === id) || {}).name; fq.sent = ''; act('askundo', { id }, { btn: b, then: () => { drawFriends(); toast('Request to ' + n + ' cancelled.'); } }); return; }
       case 'addfriend': { const g = G(id); if (g) friendDialog(g, +v); return; }
       case 'doaddfriend': { const g = G(id), c = C(v); if (!g || !c || !P(c.pid)) { closeDlg(); return; } const n = P(c.pid).name; act('addfriend', { id, char: v, pos: +b.dataset.pos }, { btn: b, then: () => { doneDlg('gr' + id + v); toast(n + ' is now in ' + g.name + ' with ' + c.name + '.', () => act('kick', { id, user: c.pid }, { msg: 'Undone.' })); } }); return; }
-      case 'unfriend': { const n = P(id).name; askSure('Remove ' + n + '?', 'You disappear from each other\u2019s friends list. You become friends again if you join a group together.', 'Remove friend', (btn) => act('unfriend', { id }, { btn, then: () => { openFr.delete(id); doneDlg('friends'); friendsDialog(); toast(n + ' was removed from your friends.'); } })); return; }
+      case 'unfriend': { const n = P(id).name; askSure('Remove ' + n + '?', 'You disappear from each other\u2019s friends list. You become friends again if you join a group together or one of you sends a request.', 'Remove friend', (btn) => act('unfriend', { id }, { btn, then: () => { openFr.delete(id); doneDlg('friends'); friendsDialog(); toast(n + ' was removed from your friends.'); } })); return; }
       case 'noinvite': setPending(''); render(); focusK('jc'); toast('Invite put away. Open the link again if you change your mind.'); return;
       case 'torosters': if (dlg.open) doneDlg(); view.addOpen = false; view.addChar = true; setTab('rosters'); focusK('an'); return;
       case 'copylink': { const i = dlg.querySelector('input'); i.select(); try { navigator.clipboard.writeText(i.value).then(() => { b.textContent = 'Copied'; }, () => document.execCommand('copy')); } catch (e) { document.execCommand('copy'); } return; }
@@ -970,6 +1004,10 @@
     } else if (f.dataset.act === 'editchar') {
       const c = C(f.dataset.id); if (!c) { closeDlg(); return; }
       act('editchar', { id: c.id, role: c.role, name: fd.get('name'), ilvl: fd.get('ilvl'), cls: fd.get('cls') }, { btn, then: () => { doneDlg('ed' + c.id); toast('Saved.'); } });
+    } else if (f.dataset.act === 'fqadd') {
+      const name = fd.get('name').trim(); if (!name || btn.disabled) return; Object.assign(fq, { name, err: '', sent: '' }); btn.disabled = true;
+      send('askfriend', { name }).then((j) => { Object.assign(fq, { add: false, name: '', sent: j.res.friend ? '' : j.res.name }); if (j.res.friend) toast('You and ' + j.res.name + ' are now friends.'); }, (x) => { if (x.out) fail(x); else fq.err = x.message; }).then(() => {
+        btn.disabled = false; if (mode !== 'in') return; if (!dlg.classList.contains('fq')) return; drawFriends(); (dlg.querySelector('#rp-fqname') || dlg.querySelector('[data-k="fqform"]')).focus(); });
     } else if (f.dataset.act === 'setname') {
       act('setname', { name: fd.get('name') }, { btn, then: () => { doneDlg('acct'); toast('Your friends now see you as ' + me().name + '.'); } });
     } else if (f.dataset.act === 'savewhen') {
@@ -1042,6 +1080,8 @@
   const wake = () => { if (!document.hidden && mode !== 'loading' && mode !== 'out') refresh(); };
   ['pointerdown', 'keydown'].forEach((ev) => addEventListener(ev, () => { lastTouch = Date.now(); }, { passive: true }));
   document.addEventListener('visibilitychange', wake); addEventListener('focus', wake); addEventListener('pageshow', (e) => { if (e.persisted) wake(); });
+  dlg.addEventListener('input', (e) => { if (e.target.id === 'rp-fqfind') { fq.find = e.target.value; drawFriends(); } else if (e.target.id === 'rp-fqname') { fq.name = e.target.value; if (fq.err || fq.sent) { fq.err = fq.sent = ''; drawFriends(); } } });
+  dlg.addEventListener('keydown', (e) => { if (e.target.closest('.rp-fqtabs') && ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) { e.preventDefault(); dlg.querySelector('.rp-fqtabs [aria-selected="false"]').click(); } });
   setInterval(() => { if (Date.now() - lastTouch < 18e5) wake(); }, 60000); // every minute while the page is open and in use
   /* ---------- Raid cards and dragging ---------- */
   let pd = null, card = null;
